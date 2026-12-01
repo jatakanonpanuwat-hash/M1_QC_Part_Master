@@ -1,0 +1,32 @@
+[
+  {
+    "g1_no": "G1-1",
+    "part_name": "5317-1062-02",
+    "machine": "Auto sorting",
+    "process": "Sorting 100%",
+    "start_date": "2026-11-17",
+    "expire_date": "2027-05-16",
+    "operator_name": "Piyanuch",
+    "check_by": "Paktira",
+    "items": [
+      { "item": "1", "spec": "LG 47 +/-0.2", "measuring": "46.994" },
+      { "item": "2.1", "spec": "OD 4.995 0/-0.003 (T)", "measuring": "4.9931" },
+      { "item": "2.2", "spec": "OD 4.995 0/-0.003 (M)", "measuring": "4.9933" },
+      { "item": "2.3", "spec": "OD 4.995 0/-0.003 (B)", "measuring": "4.993" }
+    ]
+  },
+  {
+    "g1_no": "G1-180",
+    "part_name": "U06PA-1A420436",
+    "machine": "Auto sorting",
+    "process": "Sorting 100%",
+    "start_date": "2026-11-26",
+    "expire_date": "2027-05-25",
+    "operator_name": "Piyanuch",
+    "check_by": "Paktira",
+    "items": [
+      { "item": "1", "spec": "LG 27.2 +/-0.1", "measuring": "27.195" },
+      { "item": "2", "spec": "OD 3 0/-0.003", "measuring": "2.9985" }
+    ]
+  }
+]

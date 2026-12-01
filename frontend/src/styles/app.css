@@ -1,0 +1,362 @@
+/* สไตล์เฉพาะของ Part Master */
+
+/* ---------- ฟอร์มกระดาษขาว SP-QC-295B (ตามสเปกข้อ 7 เป๊ะๆ) ----------
+   กระดาษขาวล้วน ตัวหนังสือดำ เส้นดำ 1.5px ไม่มีเงา ไม่มีมุมมน */
+.pm-sheet {
+  background: #ffffff;
+  color: #000000;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  border: 1.5px solid #000000;
+}
+
+.pm-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.pm-sheet th,
+.pm-sheet td {
+  border: 1.5px solid #000000;
+  height: 2.6rem;
+  padding: 0 0.5rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pm-sheet th {
+  font-weight: 700;
+  text-align: center;
+}
+
+.pm-sheet .col-item {
+  width: 12%;
+  text-align: center;
+}
+
+.pm-sheet .col-spec {
+  width: 44%;
+  text-align: left;
+}
+
+.pm-sheet td.col-spec {
+  padding-left: 0.75rem;
+}
+
+.pm-sheet .col-measuring {
+  width: 44%;
+  text-align: center;
+}
+
+.pm-sheet .g1-cell {
+  font-size: 2rem;
+  font-weight: 800;
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* ช่องกรอกของแอป — focus ขอบน้ำเงิน */
+.pm-input:focus {
+  outline: none;
+  border-color: #0066b3;
+  box-shadow: 0 0 0 1px #0066b3;
+}
+
+/* ---------- งานพิมพ์ (หน้า /print) : กระดาษ A4 แนวนอน ---------- */
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+/* กล่องที่แสดงเฉพาะตอนพิมพ์ (เช่น ฟอร์มทั้งหมด — บนจอแสดงแค่ตัวอย่าง) */
+.pm-print-only {
+  display: none;
+}
+
+.pm-print-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.pm-print-page {
+  background: #ffffff;
+  color: #000000;
+}
+
+@media print {
+  /* ซ่อนทุกอย่างที่ไม่ใช่เอกสาร : เมนู แถบบน ตัวช่วยบนจอ */
+  .no-print {
+    display: none !important;
+  }
+  .pm-screen-only {
+    display: none !important;
+  }
+  .pm-print-only {
+    display: block !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  /* ดึงกรอบแอปออกให้เอกสารเต็มหน้ากระดาษ */
+  main {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .pm-print-doc {
+    gap: 0;
+  }
+  /* เอกสาร 1 ชิ้น = 1 หน้ากระดาษ */
+  .pm-print-page {
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    break-inside: avoid-page;
+    break-after: page;
+  }
+  .pm-print-page:last-child {
+    break-after: auto;
+  }
+}
+
+/* ---------- ใบสรุปรายการ (แบบชีท G1(1-60) : หน้าละ 60 รายการ ซ้าย 30 ขวา 30) ---------- */
+.pm-pl-page {
+  border: 1px solid #e5e7eb;
+  padding: 1.25rem 1.5rem;
+}
+
+.pm-pl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.15rem;
+}
+
+.pm-pl-title {
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.pm-pl-meta {
+  font-size: 0.75rem;
+  color: #374151;
+}
+
+.pm-pl-legend {
+  font-size: 0.7rem;
+  color: #6b7280;
+  margin-bottom: 0.5rem;
+}
+
+.pm-pl-cols {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.pm-pl-cols > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.pm-pl-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.pm-pl-table th,
+.pm-pl-table td {
+  border: 1px solid #9ca3af;
+  padding: 1px 3px;
+  overflow: hidden;
+}
+
+.pm-pl-table th {
+  background: #f3f4f6;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.pm-pl-table td {
+  vertical-align: top;
+  word-break: break-word;
+}
+
+.pm-pl-table .c-no {
+  width: 12%;
+  white-space: nowrap;
+  font-family: ui-monospace, monospace;
+}
+
+.pm-pl-table .c-name {
+  width: 28%;
+}
+
+.pm-pl-table .c-date {
+  width: 15%;
+  white-space: nowrap;
+  font-family: ui-monospace, monospace;
+}
+
+.pm-pl-table .c-person {
+  width: 15%;
+}
+
+/* ช่อง Expire ตัวหนา = เหลือไม่เกิน 30 วัน / ตัวหนาขีดเส้นใต้ = หมดอายุแล้ว */
+.pm-pl-expiring td:nth-child(4),
+.pm-pl-expired td:nth-child(4) {
+  font-weight: 700;
+}
+
+.pm-pl-expired td:nth-child(4) {
+  text-decoration: underline;
+}
+
+.pm-pl-foot {
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+@media print {
+  .pm-pl-page {
+    padding: 0;
+  }
+  .pm-pl-title {
+    font-size: 12pt;
+  }
+  .pm-pl-meta,
+  .pm-pl-foot {
+    font-size: 8pt;
+  }
+  .pm-pl-legend {
+    font-size: 7pt;
+  }
+  .pm-pl-table {
+    font-size: 7.5pt;
+  }
+}
+
+/* ---------- ฟอร์มกระดาษ 8 ใบ/หน้า (A4 แนวนอน 4x2 แบบชีท 1-8) ----------
+   zoom ย่อทั้งใบ (รวมตัวหนังสือ) โดยขนาดเลย์เอาต์หดตาม — ทุกฟอร์มสูงเท่ากัน
+   (ตาราง 14 แถวเสมอเมื่อจุดวัดไม่เกิน 12) จึงลงช่อง 4x2 ได้พอดี */
+.pm-pf8-page {
+  padding: 0;
+}
+
+.pm-pf8-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+}
+
+.pm-pf8-cell {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.pm-pf8-scale {
+  /* ห้ามใส่ width เป็น % ร่วมกับ zoom (Chrome คิดขนาดกล่องผิด) —
+     ปล่อยให้เต็มช่อง เนื้อหาจะจัดที่ช่อง/zoom แล้วย่อลงมาพอดีเอง
+     0.38 = 2 แถวสูงรวม ~191mm เต็มพื้นที่พิมพ์ 194mm พอดี (เผื่อ rounding 3mm) */
+  zoom: 0.38;
+}
+
+/* ---------- ฟอร์มกระดาษ 1 ใบ/หน้า (A4 แนวตั้ง เต็มแผ่น) ----------
+   เนื้อหายืดเต็มความสูงพื้นที่พิมพ์ — ส่วนเกินกระจายลงแถวตาราง
+   (แถวสูงขั้นต่ำ 2.6rem เท่าเดิม ถ้าจุดวัดเกิน 12 ตารางยาวตามจริง) */
+.pm-pf1-page {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  /* พื้นที่พิมพ์ A4 แนวตั้งหัก margin 5mm บน-ล่าง = 287mm */
+  min-height: 287mm;
+}
+
+.pm-pf1-page > .pm-sheet {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  border: none;
+  /* ลดที่ว่างรอบเนื้อหา (แทน px-8 py-6 ของชีทปกติ) */
+  padding: 3mm 4mm;
+}
+
+.pm-pf1-page > .pm-sheet > table {
+  flex: 1 1 auto;
+}
+
+@media print {
+  /* เผื่อ rounding ของเบราว์เซอร์กันหน้าว่างงอกตามหลัง */
+  .pm-pf1-page {
+    min-height: 285mm;
+  }
+}
+
+/* ---------- ซูมตัวอย่างก่อนพิมพ์ (มีผลบนจอเท่านั้น ตอนพิมพ์บังคับขนาดจริง) ---------- */
+.pm-zoom-viewport {
+  overflow: auto;
+}
+
+.pm-zoom-content {
+  transform-origin: top left;
+}
+
+@media print {
+  .pm-zoom-viewport {
+    overflow: visible;
+  }
+  .pm-zoom-sizer {
+    width: auto !important;
+    height: auto !important;
+  }
+  .pm-zoom-content {
+    transform: none !important;
+    width: auto !important;
+  }
+}
+
+/* ---------- ตัวอย่างบนจอ = ขนาดกระดาษจริง (กันเอกสารยืดตามความกว้างจอ) ----------
+   กว้าง/สูง = พื้นที่พิมพ์ของ A4 หัก margin ใน @page  + padding เท่า margin ให้ดูเหมือนแผ่นกระดาษ
+   ถ้าเปลี่ยน margin ใน @page (app.css / PrintPage.tsx) ต้องเปลี่ยนตรงนี้ด้วย */
+@media screen {
+  .pm-zoom-viewport {
+    background: #f3f4f6;
+    border-radius: 0.5rem;
+    padding: 1rem;
+  }
+  .pm-zoom-sizer {
+    margin: 0 auto;
+  }
+  .pm-print-doc .pm-print-page {
+    box-sizing: content-box;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  /* ฟอร์ม 8 ใบ: A4 แนวนอน 297x210mm, margin 8mm */
+  .pm-pf8-page {
+    width: 281mm;
+    min-height: 194mm;
+    padding: 8mm;
+  }
+  /* ฟอร์ม 1 ใบ: A4 แนวตั้ง 210x297mm, margin 5mm */
+  .pm-pf1-page {
+    width: 200mm;
+    min-height: 287mm;
+    padding: 5mm;
+  }
+  /* ใบสรุปรายการ: A4 แนวนอน 297x210mm, margin 10mm */
+  .pm-pl-page {
+    width: 277mm;
+    min-height: 190mm;
+    padding: 10mm;
+    border: none;
+  }
+}

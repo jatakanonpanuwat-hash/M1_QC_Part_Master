@@ -1,0 +1,22 @@
+@theme {
+  --font-sans: 'Noto Sans Thai', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Part Master — ธีมขาว-น้ำเงิน มินิมอล (ตามสเปกข้อ 8) */
+  --color-pm-bg: #ffffff;
+  --color-pm-text: #111111;
+  --color-pm-muted: #6b7280;
+  --color-pm-border: #e5e7eb;
+  --color-pm-blue: #0066b3;
+  --color-pm-blue-hover: #005494;
+  --color-pm-blue-light: #eff6ff;
+  --color-pm-warning: #d97706;
+  --color-pm-danger: #dc2626;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #ffffff;
+  color: #111111;
+  margin: 0;
+}
