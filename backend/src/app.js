@@ -16,6 +16,7 @@ const ROUTES = [
   require('./routes/parts'),
   require('./routes/import'),
   require('./routes/logs'),
+  require('./routes/printHistory'),
   require('./routes/settings'),
 ];
 

@@ -253,6 +253,40 @@ module.exports = function createAuth({ app, USE_DB, query, getSetting, setSettin
     }
   });
 
+  // สมัครสมาชิกเอง — ได้ Editor สถานะปิดใช้ ต้องให้ Admin เปิดในหน้าจัดการผู้ใช้ก่อนจึงเข้าได้
+  // กันสแปม: สมัครได้ 20 ครั้ง/ชม./IP
+  const regAttempts = new Map();
+  app.post('/api/auth/register', async (req, res) => {
+    try {
+      if ((await userCount()) === 0) return res.status(409).json({ error: 'ยังไม่มีผู้ใช้ — สร้างบัญชี Admin คนแรกก่อน' });
+      const now = Date.now();
+      const r = regAttempts.get(req.ip) || { count: 0, at: now };
+      if (now - r.at > 3600000) {
+        r.count = 0;
+        r.at = now;
+      }
+      if (r.count >= 20) return res.status(429).json({ error: 'สมัครสมาชิกถี่เกินไป — รอสักครู่แล้วลองใหม่' });
+      r.count += 1;
+      regAttempts.set(req.ip, r);
+      const b = req.body || {};
+      if (!USERNAME_RE.test(b.username || '')) return res.status(400).json({ error: 'ชื่อผู้ใช้ต้องเป็น a-z, 0-9, . _ - ยาว 3-40 ตัว' });
+      if (await getUserByName(b.username)) return res.status(409).json({ error: 'ชื่อผู้ใช้นี้มีอยู่แล้ว' });
+      if (!validPassword(b.password)) return res.status(400).json({ error: `รหัสผ่านต้องยาวอย่างน้อย ${MIN_PASSWORD} ตัว` });
+      const u = await insertUser({
+        username: b.username, display_name: String(b.display_name || b.username).trim().slice(0, 200),
+        employee_id: b.employee_id ? String(b.employee_id).trim().slice(0, 50) : null,
+        role: 'editor', password_hash: await hashPassword(b.password), disabled: 1,
+      });
+      await addLog({
+        employee_id: u.employee_id || u.username, employee_name: u.display_name,
+        action: 'updated', details: `สมัครสมาชิกใหม่: ${u.username} (รอ Admin เปิดใช้)`,
+      });
+      res.status(201).json({ ok: true, user: publicUser(u) });
+    } catch (err) {
+      res.status(500).json({ error: 'Database error' });
+    }
+  });
+
   // เปลี่ยนรหัสผ่านตัวเอง — token เก่าทุกเครื่องใช้ไม่ได้ ได้ token ใหม่กลับไป
   app.post('/api/auth/password', async (req, res) => {
     try {

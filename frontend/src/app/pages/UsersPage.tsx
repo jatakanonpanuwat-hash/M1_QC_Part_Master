@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Pencil, Plus, ShieldAlert, Trash2, UserPlus } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { backdrop, modalPanel, rowMotion } from '../lib/motion';
+import { CountUp } from '../components/CountUp';
 import { useAuth } from '../auth/AuthContext';
 import {
   createUser,
@@ -16,6 +19,7 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Confirm } from '../components/Confirm';
+import { PageLoader } from '../components/PageLoader';
 import { Spinner } from '../components/Spinner';
 import { toast } from '../components/Toast';
 
@@ -42,6 +46,7 @@ function RoleBadge({ role }: { role: Role }) {
     </span>
   );
 }
+
 
 interface FormState {
   username: string;
@@ -112,13 +117,7 @@ export function UsersPage() {
     );
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <Spinner size={28} className="text-[#0066B3]" />
-      </div>
-    );
-  }
+  if (loading) return <PageLoader />;
 
   if (loadError) {
     return (
@@ -209,11 +208,12 @@ export function UsersPage() {
     'pm-input mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-[#111111]';
 
   return (
+    <MotionConfig reducedMotion="user">
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] px-4 py-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <UserPlus size={16} className="text-[#0066B3]" />
-          ผู้ใช้ทั้งหมด <span className="text-[#0066B3]">{users.length}</span>
+          ผู้ใช้ทั้งหมด <span className="text-[#0066B3]"><CountUp value={users.length} /></span>
         </h2>
         <Button size="sm" onClick={openCreate}>
           <Plus size={14} /> เพิ่มผู้ใช้
@@ -234,12 +234,16 @@ export function UsersPage() {
             </tr>
           </thead>
           <tbody>
-            {users.map((u) => {
+            {users.map((u, i) => {
               const self = !!me && u.id === me.id;
               const lastAdmin = u.role === 'admin' && !u.disabled && activeAdmins.length <= 1;
               const noDelete = self || lastAdmin;
               return (
-                <tr key={u.id} className="border-b border-[#E5E7EB] last:border-0 hover:bg-[#F9FAFB]">
+                <motion.tr
+                  key={u.id}
+                  {...rowMotion(i)}
+                  className="border-b border-[#E5E7EB] last:border-0 hover:bg-[#F9FAFB]"
+                >
                   <td className="px-4 py-2.5 font-mono text-[13px]">
                     {u.username}
                     {self && <span className="ml-2 text-xs text-[#6B7280]">(คุณ)</span>}
@@ -282,7 +286,7 @@ export function UsersPage() {
                       </button>
                     </div>
                   </td>
-                </tr>
+                </motion.tr>
               );
             })}
           </tbody>
@@ -290,9 +294,16 @@ export function UsersPage() {
       </div>
 
       {/* ฟอร์มเพิ่ม/แก้ไข */}
+      <AnimatePresence>
       {editing && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
-          <div className="max-h-full w-full max-w-md overflow-y-auto rounded-md border border-[#E5E7EB] bg-white p-6">
+        <motion.div
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+          {...backdrop}
+        >
+          <motion.div
+            className="max-h-full w-full max-w-md overflow-y-auto rounded-md border border-[#E5E7EB] bg-white p-6"
+            {...modalPanel}
+          >
             <h3 className="text-base font-semibold">
               {isCreating ? 'เพิ่มผู้ใช้' : `แก้ไข ${editUser?.username}`}
             </h3>
@@ -404,9 +415,10 @@ export function UsersPage() {
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* ยืนยันลบ */}
       {deleteTarget && (
@@ -420,5 +432,6 @@ export function UsersPage() {
         />
       )}
     </Card>
+    </MotionConfig>
   );
 }

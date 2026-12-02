@@ -1,17 +1,11 @@
-import { Gauge } from 'lucide-react';
+import logoUrl from '../../assets/minebeamitsumi-logo.png';
 import { Card, CardContent, CardHeader } from '../components/ui/card';
 
 export function AboutPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-md bg-[#0066B3] text-white">
-          <Gauge size={20} />
-        </span>
-        <div>
-          <h1 className="text-lg font-bold">เกี่ยวกับ Part Master</h1>
-          <p className="text-sm text-[#6B7280]">ระบบจัดการ Part Master ทุกกลุ่ม แทนการกรอก Excel</p>
-        </div>
+      <div className="flex justify-center">
+        <img src={logoUrl} alt="MinebeaMitsumi" className="h-20 w-auto max-w-full" />
       </div>
 
       <Card>

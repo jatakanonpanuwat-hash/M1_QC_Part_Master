@@ -46,7 +46,7 @@ export function PartDetailPage() {
     setDeleting(true);
     try {
       await deletePart(part.part_no, secret);
-      toast(`ลบ ${part.part_no} แล้ว`);
+      toast(`ย้าย ${part.part_no} ลงถังขยะแล้ว`);
       navigate('/parts');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'ลบไม่ได้');
@@ -203,7 +203,7 @@ export function PartDetailPage() {
       {confirmDelete && (
         <Confirm
           title={`ลบ ${part.part_no}?`}
-          message={`${part.part_name} จะหายไปจากรายการกับแดชบอร์ดทันที`}
+          message={`${part.part_name} จะย้ายไปถังขยะ กู้คืนได้ภายหลัง`}
           confirmLabel="ลบ"
           busy={deleting}
           onConfirm={onDelete}

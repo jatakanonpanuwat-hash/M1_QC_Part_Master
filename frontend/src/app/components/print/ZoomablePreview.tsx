@@ -93,10 +93,13 @@ export function ZoomablePreview({
         </div>
       </div>
       <div ref={viewportRef} className="pm-zoom-viewport">
-        <div className="pm-zoom-sizer" style={{ width: size.w * zoom || undefined, height: size.h * zoom }}>
+        <div
+          className="pm-zoom-sizer transition-[width,height] duration-200 motion-reduce:transition-none"
+          style={{ width: size.w * zoom || undefined, height: size.h * zoom }}
+        >
           <div
             ref={contentRef}
-            className="pm-zoom-content"
+            className="pm-zoom-content transition-transform duration-200 motion-reduce:transition-none"
             style={{ transform: `scale(${zoom})`, width: 'max-content' }}
           >
             {children}

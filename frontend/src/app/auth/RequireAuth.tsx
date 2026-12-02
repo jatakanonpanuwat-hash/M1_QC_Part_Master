@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from './AuthContext';
 import { setUnauthorizedHandler } from '../utils/apiClient';
-import { Spinner } from '../components/Spinner';
+import { PageLoader } from '../components/PageLoader';
 import { toast } from '../components/Toast';
 import { Button } from '../components/ui/button';
 
@@ -36,7 +36,7 @@ export function RequireAuth() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F9FAFB]">
-        <Spinner size={28} className="text-[#0066B3]" />
+        <PageLoader />
       </div>
     );
   }

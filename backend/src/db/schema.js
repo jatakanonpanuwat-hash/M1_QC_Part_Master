@@ -45,9 +45,14 @@ async function initSchema() {
       operator_name VARCHAR(200) NOT NULL DEFAULT '',
       check_by      VARCHAR(200) NOT NULL DEFAULT '',
       created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      deleted_at    DATETIME     NULL,
+      deleted_by    VARCHAR(200)
     )
   `);
+  // ถังขยะ — ตารางเดิมเติมคอลัมน์ให้ (แถวเก่า = ยังไม่ลบ)
+  await ensureColumn('part_masters', 'deleted_at', 'DATETIME NULL');
+  await ensureColumn('part_masters', 'deleted_by', 'VARCHAR(200)');
   // อัปเกรดตารางเดิม (สมัยมีแค่ Group 1): เติม group_no + ย้าย unique part_name → unique (group_no, part_name)
   // ชื่อซ้ำข้ามกลุ่มได้ (Part เดียวกันอยู่ได้หลายกลุ่ม) แต่ในกลุ่มเดียวกันห้ามซ้ำ
   await ensureColumn('part_masters', 'group_no', "VARCHAR(10) NOT NULL DEFAULT ''");
@@ -88,6 +93,20 @@ async function initSchema() {
       new_values    TEXT
     )
   `);
+  await query(`
+    CREATE TABLE IF NOT EXISTS print_history (
+      id            INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      timestamp     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      employee_id   VARCHAR(50),
+      employee_name VARCHAR(200),
+      kind          VARCHAR(20)  NOT NULL,
+      details       TEXT,
+      part_count    INT UNSIGNED NOT NULL DEFAULT 0,
+      params        TEXT
+    )
+  `);
+  // ตารางที่สร้างก่อนมี params (ดูตัวอย่าง/พิมพ์ซ้ำ) — เติมคอลัมน์ให้ แถวเก่า params = null
+  await ensureColumn('print_history', 'params', 'TEXT');
   await query(`
     CREATE TABLE IF NOT EXISTS settings (
       \`key\`   VARCHAR(100) NOT NULL PRIMARY KEY,

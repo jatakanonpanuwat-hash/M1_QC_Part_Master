@@ -1,7 +1,11 @@
 import { useNavigate } from 'react-router';
+import { MotionConfig, motion } from 'motion/react';
+import { rowMotion } from '../lib/motion';
 import type { PartMaster, PartStatus } from '../types/part';
 import { StatusDot } from './StatusDot';
+import { DragTrashOverlay, useDragToTrash } from './DragToTrash';
 import { formatDateThai } from '../lib/dates';
+
 
 export function daysLeftText(days: number): string {
   return days >= 0 ? `เหลือ ${days} วัน` : `เกิน ${-days} วัน`;
@@ -30,18 +34,55 @@ export const PARTS_COLUMNS = [
 ];
 
 // ตารางรายการ Part Master — แทน tab G(1-60) ถึง G(421-) กับ DB
-export function PartsTable({ parts }: { parts: PartMaster[] }) {
+// ส่ง selected/onToggle/onToggleAll มา = เปิดคอลัมน์ติ๊กเลือก (สำหรับลบหลายรายการ)
+// ส่ง onDropTrash มาด้วย = ลากแถวที่ติ๊กไว้ลงถังขยะกลางล่างเพื่อลบได้
+export function PartsTable({
+  parts,
+  selected,
+  onToggle,
+  onToggleAll,
+  onDropTrash,
+}: {
+  parts: PartMaster[];
+  selected?: Set<string>;
+  onToggle?: (partNo: string) => void;
+  onToggleAll?: (selectAll: boolean) => void;
+  onDropTrash?: (partNos: string[]) => void;
+}) {
   const navigate = useNavigate();
+  const allChecked = !!selected && parts.length > 0 && parts.every((p) => selected.has(p.part_no));
+  const someChecked = !!selected && parts.some((p) => selected.has(p.part_no));
+  const dragCtl = useDragToTrash({ enabled: !!selected && !!onToggle && !!onDropTrash, selected, parts, onDropTrash });
 
   if (parts.length === 0) {
     return <p className="py-8 text-center text-sm text-[#6B7280]">ไม่พบรายการ</p>;
   }
 
   return (
-    <div className="max-h-[calc(100vh-15rem)] overflow-auto">
-      <table className="w-full text-sm">
+    <MotionConfig reducedMotion="user">
+      <div className="max-h-[calc(100vh-15rem)] overflow-auto">
+      <table
+        className={`w-full text-sm ${dragCtl.drag ? 'select-none' : ''}`}
+        onContextMenu={(e) => {
+          if (dragCtl.drag) e.preventDefault();
+        }}
+      >
         <thead>
           <tr className="sticky top-0 z-10 bg-white text-left text-xs text-[#6B7280] shadow-[inset_0_-2px_0_#0066B3]">
+            {selected && onToggleAll && (
+              <th className="w-10 px-3 py-2">
+                <input
+                  type="checkbox"
+                  checked={allChecked}
+                  ref={(el) => {
+                    if (el) el.indeterminate = !allChecked && someChecked;
+                  }}
+                  onChange={(e) => onToggleAll(e.target.checked)}
+                  className="h-4 w-4 align-middle accent-[#0066B3]"
+                  aria-label="เลือกทุกรายการที่เห็น"
+                />
+              </th>
+            )}
             {PARTS_COLUMNS.map((c) => (
               <th key={c} className="whitespace-nowrap px-3 py-2 font-medium">
                 {c}
@@ -49,13 +90,29 @@ export function PartsTable({ parts }: { parts: PartMaster[] }) {
             ))}
           </tr>
         </thead>
-        <tbody>
-          {parts.map((p) => (
-            <tr
+        <tbody style={dragCtl.drag ? { cursor: 'grabbing' } : undefined}>
+          {parts.map((p, i) => (
+            <motion.tr
               key={p.part_no}
-              onClick={() => navigate(`/parts/${encodeURIComponent(p.part_no)}`)}
+              {...rowMotion(i)}
+              onPointerDown={(e) => dragCtl.onRowPointerDown(e, p.part_no)}
+              onClick={() => {
+                if (dragCtl.consumeJustDragged()) return;
+                navigate(`/parts/${encodeURIComponent(p.part_no)}`);
+              }}
               className={`cursor-pointer border-b border-[#E5E7EB] ${ROW_TONE[p.status]}`}
             >
+              {selected && onToggle && (
+                <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                  <input
+                    type="checkbox"
+                    checked={selected.has(p.part_no)}
+                    onChange={() => onToggle(p.part_no)}
+                    className="h-4 w-4 align-middle accent-[#0066B3]"
+                    aria-label={`เลือก ${p.part_no}`}
+                  />
+                </td>
+              )}
               <td className="whitespace-nowrap px-3 py-2 font-mono">{p.part_no}</td>
               <td className="whitespace-nowrap px-3 py-2">
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-xs">{p.group_no}</span>
@@ -71,10 +128,12 @@ export function PartsTable({ parts }: { parts: PartMaster[] }) {
               </td>
               <td className="whitespace-nowrap px-3 py-2">{p.operator_name || '-'}</td>
               <td className="whitespace-nowrap px-3 py-2">{p.check_by || '-'}</td>
-            </tr>
+            </motion.tr>
           ))}
         </tbody>
       </table>
-    </div>
+      </div>
+      <DragTrashOverlay drag={dragCtl.drag} trashRef={dragCtl.trashRef} />
+    </MotionConfig>
   );
 }

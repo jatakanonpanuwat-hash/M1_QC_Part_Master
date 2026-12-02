@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { FileSpreadsheet, Plus, Search } from 'lucide-react';
-import { exportUrl, getGroups, getParts } from '../utils/apiClient';
+import { FileSpreadsheet, Plus, Search, Trash2 } from 'lucide-react';
+import { MotionConfig, motion } from 'motion/react';
+import { deletePart, exportUrl, getGroups, getParts } from '../utils/apiClient';
 import type { PartGroup, PartMaster, PartStatus } from '../types/part';
 import { comparePartNo } from '../lib/dates';
 import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
 import { PartsTable } from '../components/PartsTable';
-import { PartsPageSkeleton } from '../components/PartsPageSkeleton';
+import { PageLoader } from '../components/PageLoader';
+import { Confirm } from '../components/Confirm';
+import { useAdminSecret } from '../components/AdminSecret';
+import { toast } from '../components/Toast';
 import { Card } from '../components/ui/card';
 
 type StatusFilter = 'all' | PartStatus;
@@ -25,16 +29,24 @@ export function PartsPage() {
   const [sortKey, setSortKey] = useState<SortKey>('expire');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [secret] = useAdminSecret();
 
-  useEffect(() => {
+  const reload = () => {
+    setLoading(true);
     Promise.all([getParts(), getGroups()])
       .then(([p, g]) => {
         setParts(p);
         setGroups(g);
+        setError(null);
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'โหลดข้อมูลไม่ได้'))
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(reload, []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -53,10 +65,48 @@ export function PartsPage() {
     return list;
   }, [parts, query, group, status, process, sortKey]);
 
+  // ติ๊กเลือกทีละแถว / ทั้งหมดที่เห็น (ลบหลายรายการ)
+  const toggleOne = (partNo: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(partNo)) next.delete(partNo);
+      else next.add(partNo);
+      return next;
+    });
+  const toggleAll = (selectAll: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (selectAll) filtered.forEach((p) => next.add(p.part_no));
+      else filtered.forEach((p) => next.delete(p.part_no));
+      return next;
+    });
+  const sortedSelected = [...selected].sort(comparePartNo);
+
+  const onBulkDelete = async () => {
+    setBusy(true);
+    const failed: string[] = [];
+    for (const no of sortedSelected) {
+      try {
+        await deletePart(no, secret);
+      } catch (err) {
+        failed.push(`${no} (${err instanceof Error ? err.message : 'ผิดพลาด'})`);
+      }
+    }
+    setBusy(false);
+    setConfirmDelete(false);
+    setSelected(new Set());
+    reload();
+    if (failed.length === 0) toast(`ย้าย ${sortedSelected.length} รายการลงถังขยะแล้ว`);
+    else
+      toast(
+        `ย้ายลงถังขยะแล้ว ${sortedSelected.length - failed.length} รายการ ไม่สำเร็จ ${failed.length}: ${failed.slice(0, 3).join(', ')}${failed.length > 3 ? '…' : ''}`
+      );
+  };
+
   const selectClass =
     'pm-input h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-[#111111]';
 
-  if (loading) return <PartsPageSkeleton />;
+  if (loading) return <PageLoader />;
   if (error) {
     return (
       <p className="text-sm text-[#DC2626]">
@@ -66,7 +116,9 @@ export function PartsPage() {
   }
 
   return (
-    <Card>
+    <MotionConfig reducedMotion="user">
+      <motion.div>
+        <Card>
       {/* หัว: จำนวน + ปุ่ม */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] px-4 py-3">
         <h2 className="text-sm font-semibold">
@@ -84,6 +136,11 @@ export function PartsPage() {
               <Plus size={14} /> สร้าง Part ใหม่
             </Button>
           </Link>
+          {selected.size > 0 && (
+            <Button size="sm" variant="destructive" onClick={() => setConfirmDelete(true)} disabled={busy}>
+              <Trash2 size={14} /> ลบที่เลือก ({selected.size})
+            </Button>
+          )}
         </div>
       </div>
 
@@ -123,7 +180,29 @@ export function PartsPage() {
         </select>
       </div>
 
-      <PartsTable parts={filtered} />
-    </Card>
+      <PartsTable
+        parts={filtered}
+        selected={selected}
+        onToggle={toggleOne}
+        onToggleAll={toggleAll}
+        onDropTrash={(partNos) => {
+          setSelected(new Set(partNos));
+          setConfirmDelete(true);
+        }}
+      />
+
+      {confirmDelete && (
+        <Confirm
+          title={`ลบ ${sortedSelected.length} รายการที่เลือก?`}
+          message={`รายการที่จะลบ: ${sortedSelected.slice(0, 8).join(', ')}${sortedSelected.length > 8 ? ` และอีก ${sortedSelected.length - 8} รายการ` : ''} — ย้ายลงถังขยะ กู้คืนได้ภายหลัง`}
+          confirmLabel="ลบทั้งหมด"
+          onConfirm={onBulkDelete}
+          onCancel={() => setConfirmDelete(false)}
+          busy={busy}
+        />
+      )}
+        </Card>
+      </motion.div>
+    </MotionConfig>
   );
 }

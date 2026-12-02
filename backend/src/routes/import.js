@@ -12,7 +12,7 @@ const { execFile } = require('child_process');
 const { promisify } = require('util');
 const {
   PART_RE, GROUP_RE, validatePartInput, partNameTaken,
-  listParts, getPart, createPart, updatePart, deletePart,
+  listParts, getPart, getTrashPart, createPart, updatePart, destroyPart,
 } = require('../models/parts');
 const { addLog } = require('../models/logs');
 const { cleanRecord } = require('../../scripts/seed-parts');
@@ -99,6 +99,7 @@ async function checkRecord(r, old) {
     }
     return null;
   }
+  if (await getTrashPart(r.part_no)) return `เลข ${r.part_no} อยู่ในถังขยะ — กู้คืนหรือลบถาวรก่อนนำเข้า`;
   if (!PART_RE.test(r.part_no || '')) return `เลข Part ใช้ไม่ได้: ${r.part_no}`;
   if (!GROUP_RE.test(r.group_no || '')) return `กลุ่มใช้ไม่ได้: ${r.group_no}`;
   const err = validatePartInput(r);
@@ -196,8 +197,9 @@ module.exports = ({ requireEditor }) => {
       // ล้างของเดิมก่อน (หลังอ่านไฟล์สำเร็จแล้วเท่านั้น — ไฟล์เสียจะไม่ลบข้อมูล)
       let cleared = 0;
       if (mode === 'clear') {
+        // ลบถาวรโดยตรง (ไม่ผ่านถังขยะ) — ไม่งั้นชื่อที่ถูกลบจะจองอยู่แล้วสร้างใหม่ชน
         const existing = await listParts({});
-        for (const p of existing) await deletePart(p.part_no);
+        for (const p of existing) await destroyPart(p.part_no);
         cleared = existing.length;
       }
 

@@ -7,23 +7,41 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MoreHorizontal,
   Plus,
   Printer,
+  ScrollText,
   Table2,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { DURATION, EASE_IN, EASE_OUT, SPRING_SMOOTH, dropdown } from '../lib/motion';
 import { Toaster } from './Toast';
 import { useAuth } from '../auth/AuthContext';
-import logoUrl from '../../assets/minebeamitsumi-logo.png';
+import logoUrl from '../../assets/part-master-logo.png';
 
-const MENUS: { to: string; label: string; icon: typeof LayoutDashboard; end: boolean; adminOnly?: boolean }[] = [
+type MenuItem = {
+  to: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  end: boolean;
+  adminOnly?: boolean;
+};
+
+const MENUS: MenuItem[] = [
   { to: '/', label: 'แดชบอร์ด', icon: LayoutDashboard, end: true },
   { to: '/parts', label: 'รายการ Part Master', icon: Table2, end: false },
   { to: '/print', label: 'พิมพ์', icon: Printer, end: false },
+  { to: '/print-history', label: 'ประวัติการพิมพ์', icon: ScrollText, end: false },
+];
+
+// เมนูรองในดรอปดาวน์ Other
+const OTHER_MENUS: MenuItem[] = [
   { to: '/import', label: 'นำเข้า', icon: Import, end: false },
   { to: '/users', label: 'จัดการผู้ใช้', icon: Users, end: false, adminOnly: true },
+  { to: '/trash', label: 'ถังขยะ', icon: Trash2, end: false },
   { to: '/about', label: 'เกี่ยวกับ', icon: Info, end: false },
 ];
 
@@ -92,10 +110,7 @@ function UserMenu({ user, onLogout }: { user: User; onLogout: () => void }) {
         {open && (
           <motion.div
             role="menu"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.12 }}
+            {...dropdown}
             className="absolute right-0 top-full mt-2 w-60 overflow-hidden rounded-lg border border-[#E5E7EB] bg-white shadow-lg"
           >
             <div className="flex items-center gap-3 border-b border-[#E5E7EB] px-4 py-3">
@@ -122,6 +137,93 @@ function UserMenu({ user, onLogout }: { user: User; onLogout: () => void }) {
   );
 }
 
+/** เมนู Other — ดรอปดาวน์รวมเมนูรอง (จัดการผู้ใช้, เกี่ยวกับ) */
+function OtherMenu({ items }: { items: MenuItem[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  // pathname รวม basename (/pastmaster/...) — เทียบแค่ท้าย path
+  const active = items.some((m) => pathname.endsWith(m.to));
+
+  // เปลี่ยนหน้าแล้วปิดดรอปดาวน์
+  useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  if (items.length === 0) return null;
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={`relative flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors ${
+          active
+            ? 'font-medium text-[#0066B3]'
+            : 'text-[#4B5563] hover:bg-[#F9FAFB] hover:text-[#111111]'
+        }`}
+      >
+        {active && (
+          <motion.span
+            layoutId="nav-pill"
+            className="absolute inset-0 rounded-md bg-[#EFF6FF]"
+            transition={SPRING_SMOOTH}
+          />
+        )}
+        <MoreHorizontal size={16} className="relative z-10 shrink-0" />
+        <span className="relative z-10">Other</span>
+        <ChevronDown
+          size={14}
+          className={`relative z-10 shrink-0 text-[#6B7280] transition-transform ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="menu"
+            {...dropdown}
+            className="absolute left-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-lg border border-[#E5E7EB] bg-white py-1 shadow-lg"
+          >
+            {items.map((m) => (
+              <NavLink
+                key={m.to}
+                to={m.to}
+                end={m.end}
+                role="menuitem"
+                className={({ isActive }) =>
+                  `flex items-center gap-2.5 px-4 py-2.5 text-sm ${
+                    isActive
+                      ? 'bg-[#EFF6FF] font-medium text-[#0066B3]'
+                      : 'text-[#111111] hover:bg-[#F9FAFB]'
+                  }`
+                }
+              >
+                <m.icon size={16} className="shrink-0" />
+                {m.label}
+              </NavLink>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 export function AppLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -132,7 +234,10 @@ export function AppLayout() {
   useEffect(() => setMobileOpen(false), [pathname]);
 
   // เมนูจัดการผู้ใช้เห็นเฉพาะ Admin
-  const visibleMenus = user?.role === 'admin' ? MENUS : MENUS.filter((m) => !m.adminOnly);
+  const show = (items: MenuItem[]) =>
+    user?.role === 'admin' ? items : items.filter((m) => !m.adminOnly);
+  const visibleMenus = show(MENUS);
+  const visibleOther = show(OTHER_MENUS);
 
   const handleLogout = () => {
     logout();
@@ -146,7 +251,7 @@ export function AppLayout() {
         <div className="flex h-16 items-center gap-4 px-4 sm:px-6">
           {/* ซ้าย: โลโก้ */}
           <Link to="/" className="flex shrink-0 items-center">
-            <img src={logoUrl} alt="MinebeaMitsumi" className="h-7 w-auto sm:h-8" />
+            <img src={logoUrl} alt="Part Master" className="h-7 w-auto sm:h-8" />
           </Link>
 
           <span className="hidden h-6 w-px bg-[#E5E7EB] lg:block" aria-hidden />
@@ -173,7 +278,7 @@ export function AppLayout() {
                         <motion.span
                           layoutId="nav-pill"
                           className="absolute inset-0 rounded-md bg-[#EFF6FF]"
-                          transition={{ type: 'spring', stiffness: 500, damping: 40 }}
+                          transition={SPRING_SMOOTH}
                         />
                       )}
                       <m.icon size={16} className="relative z-10 shrink-0" />
@@ -182,6 +287,7 @@ export function AppLayout() {
                   )}
                 </NavLink>
               ))}
+              <OtherMenu items={visibleOther} />
             </nav>
           </MotionConfig>
 
@@ -214,8 +320,16 @@ export function AppLayout() {
         </div>
 
         {/* เมนูมือถือ/แท็บเล็ต — แผงดรอปดาวน์ใต้แถบบน */}
+        <AnimatePresence initial={false}>
         {mobileOpen && (
-          <div className="border-t border-[#E5E7EB] bg-white px-4 pb-3 pt-2 lg:hidden">
+          <motion.div
+            key="mobile-menu"
+            className="overflow-hidden border-t border-[#E5E7EB] bg-white lg:hidden"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1, transition: { duration: DURATION.base, ease: EASE_OUT } }}
+            exit={{ height: 0, opacity: 0, transition: { duration: 0.18, ease: EASE_IN } }}
+          >
+          <div className="px-4 pb-3 pt-2">
             {user && (
               <div className="mb-2 flex items-center gap-3 rounded-md bg-[#F9FAFB] px-3 py-2.5">
                 <Avatar name={user.display_name} />
@@ -247,6 +361,31 @@ export function AppLayout() {
               ))}
             </nav>
 
+            {visibleOther.length > 0 && (
+              <div className="mt-2 border-t border-[#E5E7EB] pt-2">
+                <p className="px-3 pb-1 text-xs text-[#6B7280]">Other</p>
+                <nav className="flex flex-col gap-0.5">
+                  {visibleOther.map((m) => (
+                    <NavLink
+                      key={m.to}
+                      to={m.to}
+                      end={m.end}
+                      className={({ isActive }) =>
+                        `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm ${
+                          isActive
+                            ? 'bg-[#EFF6FF] font-medium text-[#0066B3]'
+                            : 'text-[#111111] hover:bg-[#F9FAFB]'
+                        }`
+                      }
+                    >
+                      <m.icon size={18} className="shrink-0" />
+                      {m.label}
+                    </NavLink>
+                  ))}
+                </nav>
+              </div>
+            )}
+
             <div className="mt-2 flex flex-col gap-1 border-t border-[#E5E7EB] pt-2">
               <Link
                 to="/parts/new"
@@ -267,11 +406,21 @@ export function AppLayout() {
               )}
             </div>
           </div>
+          </motion.div>
         )}
+        </AnimatePresence>
       </header>
 
       <main className="w-full flex-1 px-4 py-6 sm:px-6">
-        <Outlet />
+        {/* เปลี่ยนหน้าแล้วเนื้อหาจางเข้า (opacity อย่างเดียว — ไม่ใช้ transform เพื่อไม่ให้ popup/ปุ่มที่ fixed ในหน้าเพี้ยน) */}
+        <motion.div
+          key={pathname}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.22, ease: EASE_OUT }}
+        >
+          <Outlet />
+        </motion.div>
       </main>
 
       <Toaster />

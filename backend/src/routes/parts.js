@@ -5,6 +5,7 @@ const {
   PART_RE, GROUP_RE, parseCode,
   validatePartInput, partNameTaken, nextCode,
   listParts, listGroups, getPart, createPart, updatePart, deletePart, duplicatePart,
+  getTrashPart, listTrash, restorePart, destroyPart, emptyTrash,
 } = require('../models/parts');
 const { addLog } = require('../models/logs');
 
@@ -133,6 +134,51 @@ module.exports = ({ requireEditor }) => {
     }
   });
 
+  // ---------- ถังขยะ — ต้องอยู่ก่อน /:code ----------
+  router.get('/api/parts/trash', async (req, res) => {
+    try {
+      const qGroup = req.query.group ? String(req.query.group).trim().toUpperCase() : null;
+      if (qGroup && !GROUP_RE.test(qGroup)) return res.status(400).json({ error: 'กลุ่มต้องเป็นรูปแบบ G1, G2, ...' });
+      res.json(await listTrash(qGroup ? { group: qGroup } : {}));
+    } catch (err) {
+      res.status(500).json({ error: 'Database error' });
+    }
+  });
+
+  router.post('/api/parts/trash/:code/restore', requireEditor, async (req, res) => {
+    try {
+      const part = await restorePart(req.params.code);
+      if (!part) return res.status(404).json({ error: 'ไม่พบในถังขยะ' });
+      await addLog({ ...by(req), action: 'restored', item_id: part.part_no, item_name: part.part_name, details: `กู้คืน ${part.part_no}: ${part.part_name}` });
+      res.json(part);
+    } catch (err) {
+      if (err && err.statusCode) return res.status(err.statusCode).json({ error: err.message });
+      res.status(500).json({ error: 'Database error' });
+    }
+  });
+
+  router.delete('/api/parts/trash/:code', requireEditor, async (req, res) => {
+    try {
+      if (!(await getTrashPart(req.params.code))) return res.status(404).json({ error: 'ไม่พบในถังขยะ' });
+      const old = await destroyPart(req.params.code);
+      if (!old) return res.status(404).json({ error: 'ไม่พบในถังขยะ' });
+      await addLog({ ...by(req), action: 'deleted', item_id: old.part_no, item_name: old.part_name, details: `ลบถาวร ${old.part_no}: ${old.part_name}` });
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: 'Database error' });
+    }
+  });
+
+  router.delete('/api/parts/trash', requireEditor, async (req, res) => {
+    try {
+      const count = await emptyTrash();
+      await addLog({ ...by(req), action: 'deleted', details: `ล้างถังขยะ (${count} รายการ)` });
+      res.json({ ok: true, count });
+    } catch (err) {
+      res.status(500).json({ error: 'Database error' });
+    }
+  });
+
   router.get('/api/parts/:code', async (req, res) => {
     try {
       const part = await getPart(req.params.code);
@@ -161,6 +207,7 @@ module.exports = ({ requireEditor }) => {
       const group = parsed ? parsed.group : (wantGroup || 'G1');
       const code = parsed ? `${parsed.group}-${parsed.num}` : (await nextCode(group));
       if (await getPart(code)) return res.status(409).json({ error: `มี ${code} อยู่แล้ว` });
+      if (await getTrashPart(code)) return res.status(409).json({ error: `${code} อยู่ในถังขยะ — กู้คืนหรือลบถาวรก่อน` });
       if (await partNameTaken(b.part_name, null, group)) {
         return res.status(409).json({ error: `Part Name นี้มีอยู่ในกลุ่ม ${group} แล้ว` });
       }
@@ -194,9 +241,10 @@ module.exports = ({ requireEditor }) => {
 
   router.delete('/api/parts/:code', requireEditor, async (req, res) => {
     try {
-      const old = await deletePart(req.params.code);
+      const who = by(req);
+      const old = await deletePart(req.params.code, { by: who.employee_name });
       if (!old) return res.status(404).json({ error: 'Not found' });
-      await addLog({ ...by(req), action: 'deleted', item_id: old.part_no, item_name: old.part_name, details: `ลบ ${old.part_no}: ${old.part_name}` });
+      await addLog({ ...by(req), action: 'deleted', item_id: old.part_no, item_name: old.part_name, details: `ลบ ${old.part_no}: ${old.part_name} (ย้ายลงถังขยะ)` });
       res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: 'Database error' });

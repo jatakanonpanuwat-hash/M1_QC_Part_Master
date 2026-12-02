@@ -67,8 +67,13 @@ async function main() {
   console.log(`อ่าน ${records.length} รายการจาก ${file}`);
 
   if (args.includes('--clear')) {
+    // ลบถาวรทีละตัว (ย้ายลงถังขยะแล้วทำลาย — ไม่งั้นชื่อที่ลบจะจองอยู่แล้ว seed ชน)
     const existing = await api('GET', '/api/parts');
-    for (const p of existing) await api('DELETE', `/api/parts/${encodeURIComponent(p.part_no || p.g1_no)}`);
+    for (const p of existing) {
+      const code = encodeURIComponent(p.part_no || p.g1_no);
+      await api('DELETE', `/api/parts/${code}`);
+      await api('DELETE', `/api/parts/trash/${code}`);
+    }
     console.log(`ลบของเดิม ${existing.length} รายการ`);
   }
 

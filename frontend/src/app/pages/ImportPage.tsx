@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { AlertTriangle, ArrowLeftRight, CheckCircle2, FileSpreadsheet, RotateCw, Upload, X } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { DURATION, EASE_IN, EASE_OUT, fadeUp } from '../lib/motion';
+import { CountUp } from '../components/CountUp';
 import { getParts, importParts, previewImport } from '../utils/apiClient';
 import type { ImportMode, ImportPreview, ImportSummary } from '../types/part';
 import { Button } from '../components/ui/button';
@@ -134,6 +137,7 @@ export function ImportPage() {
       : MODES.find((m) => m.key === mode)?.desc || '';
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="mx-auto w-full max-w-4xl space-y-6">
       {/* เลือกไฟล์ */}
       <Card>
@@ -181,10 +185,23 @@ export function ImportPage() {
               }}
             />
           </div>
-          {files.length > 0 && (
-            <ul className="divide-y divide-[#E5E7EB] rounded-md border border-[#E5E7EB]">
+          <AnimatePresence initial={false}>
+            {files.length > 0 && (
+              <motion.ul
+                key="file-list"
+                {...fadeUp}
+                className="divide-y divide-[#E5E7EB] rounded-md border border-[#E5E7EB]"
+              >
               {files.map((f) => (
-                <li key={`${f.name}:${f.size}`} className="flex items-center gap-3 px-3 py-2 text-sm">
+                <motion.li
+                  key={`${f.name}:${f.size}`}
+                  layout
+                  initial={{ opacity: 0, x: -8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 8, transition: { duration: DURATION.fast, ease: EASE_IN } }}
+                  transition={{ duration: DURATION.base, ease: EASE_OUT }}
+                  className="flex items-center gap-3 px-3 py-2 text-sm"
+                >
                   <FileSpreadsheet size={16} className="shrink-0 text-[#0066B3]" />
                   <span className="min-w-0 flex-1 truncate">{f.name}</span>
                   <span className="shrink-0 text-xs text-[#6B7280]">{formatSize(f.size)}</span>
@@ -196,15 +213,21 @@ export function ImportPage() {
                   >
                     <X size={16} />
                   </button>
-                </li>
+                </motion.li>
               ))}
-            </ul>
-          )}
+              </motion.ul>
+            )}
+          </AnimatePresence>
         </div>
       </Card>
 
       {/* ตัวอย่างเปรียบเทียบก่อนนำเข้า */}
+      <AnimatePresence initial={false}>
       {files.length > 0 && (
+        <motion.div
+          key="preview-card"
+          {...fadeUp}
+        >
         <Card>
           <CardHeader
             icon={<ArrowLeftRight size={16} />}
@@ -255,7 +278,9 @@ export function ImportPage() {
                       key={c.label}
                       className="rounded-md border border-[#E5E7EB] px-3 py-2 text-center"
                     >
-                      <div className={`text-2xl font-bold ${c.color}`}>{c.value}</div>
+                      <div className={`text-2xl font-bold ${c.color}`}>
+                        <CountUp value={c.value} />
+                      </div>
                       <div className="text-xs text-[#6B7280]">{c.label}</div>
                     </div>
                   ))}
@@ -366,7 +391,9 @@ export function ImportPage() {
             )}
           </div>
         </Card>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* โหมด + ปุ่มนำเข้า */}
       <Card>
@@ -430,7 +457,12 @@ export function ImportPage() {
       </Card>
 
       {/* ผลลัพธ์ */}
+      <AnimatePresence initial={false}>
       {result && (
+        <motion.div
+          key="result-card"
+          {...fadeUp}
+        >
         <Card>
           <CardHeader
             icon={<CheckCircle2 size={16} />}
@@ -460,7 +492,9 @@ export function ImportPage() {
                   : []),
               ].map((c) => (
                 <div key={c.label} className="rounded-md border border-[#E5E7EB] px-3 py-2 text-center">
-                  <div className={`text-2xl font-bold ${c.color}`}>{c.value}</div>
+                  <div className={`text-2xl font-bold ${c.color}`}>
+                    <CountUp value={c.value} />
+                  </div>
                   <div className="text-xs text-[#6B7280]">{c.label}</div>
                 </div>
               ))}
@@ -502,7 +536,9 @@ export function ImportPage() {
             )}
           </div>
         </Card>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {confirmOpen && (
         <Confirm
@@ -519,5 +555,6 @@ export function ImportPage() {
         />
       )}
     </div>
+    </MotionConfig>
   );
 }

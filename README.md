@@ -144,9 +144,15 @@ npm run import:xlsx -- --file "<path ไปไฟล์ Excel กลุ่มเ
 | GET | `/api/parts/:code` | | Part ตัวเดียว (`G1-5`, `G2-12`, ...) | parts |
 | POST | `/api/parts` | editor | สร้าง Part + log (expire คำนวณเอง, ชื่อซ้ำได้ข้ามกลุ่ม) | parts |
 | PUT | `/api/parts/:code` | editor | แก้ไข Part + log | parts |
-| DELETE | `/api/parts/:code` | editor | ลบ Part + log | parts |
+| DELETE | `/api/parts/:code` | editor | ย้าย Part ลงถังขยะ + log | parts |
+| GET | `/api/parts/trash` | | รายการในถังขยะ (`?group=`) | parts |
+| POST | `/api/parts/trash/:code/restore` | editor | กู้คืนจากถังขยะ + log | parts |
+| DELETE | `/api/parts/trash/:code` | editor | ลบถาวร (กู้ไม่ได้) + log | parts |
+| DELETE | `/api/parts/trash` | editor | ล้างถังขยะทั้งหมด + log | parts |
 | POST | `/api/parts/:code/duplicate` | editor | ทำสำเนาเป็นเลขใหม่ในกลุ่มเดิม + log | parts |
 | GET | `/api/logs` | | ประวัติ (`?limit=`, `?item_id=` = เลข Part) | logs |
+| GET | `/api/print-history` | | ประวัติการสั่งพิมพ์ (`?limit=`, `?kind=` = list/forms) | printHistory |
+| POST | `/api/print-history` | editor | บันทึกการสั่งพิมพ์ 1 ครั้ง (`kind`, `details`, `part_count`, `params`) | printHistory |
 | GET | `/api/settings` | | ค่าตั้งระบบ | settings |
 | POST | `/api/settings` | admin | บันทึกการตั้งค่า | settings |
 

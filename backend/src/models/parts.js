@@ -158,19 +158,21 @@ function cleanItems(items) {
   }));
 }
 
-// ---------- อ่าน ----------
+// ---------- อ่าน (ข้ามแถวในถังขยะ — ดูถังขยะใช้ listTrash) ----------
+const isDeleted = (row) => !!row.deleted_at;
+
 async function listParts({ group } = {}) {
   const g = group ? String(group).trim().toUpperCase() : null;
   if (!USE_DB) {
     return mem.parts
-      .filter((p) => !g || rowGroup(p) === g)
+      .filter((p) => !isDeleted(p) && (!g || rowGroup(p) === g))
       .map((p) => normalize(p, p.items))
       .sort((a, b) => compareCodes(a.part_no, b.part_no));
   }
   // เรียงใน JS (รองรับเลขกลุ่มหลายหลัก เช่น G10 — SQL เรียง string เพี้ยน)
   const all = g
-    ? await query('SELECT * FROM part_masters WHERE group_no = ?', [g])
-    : await query('SELECT * FROM part_masters');
+    ? await query('SELECT * FROM part_masters WHERE deleted_at IS NULL AND group_no = ?', [g])
+    : await query('SELECT * FROM part_masters WHERE deleted_at IS NULL');
   const items = all.length
     ? await query('SELECT * FROM part_master_items WHERE g1_no IN (?) ORDER BY sort_order', [all.map((r) => r.g1_no)])
     : [];
@@ -189,6 +191,7 @@ async function listGroups() {
   if (!USE_DB) {
     const counts = new Map();
     for (const p of mem.parts) {
+      if (isDeleted(p)) continue;
       const g = rowGroup(p);
       if (g) counts.set(g, (counts.get(g) || 0) + 1);
     }
@@ -196,7 +199,7 @@ async function listGroups() {
       .map(([group_no, count]) => ({ group_no, count }))
       .sort((a, b) => parseInt(a.group_no.slice(1), 10) - parseInt(b.group_no.slice(1), 10));
   }
-  const rows = await query('SELECT group_no, COUNT(*) AS count FROM part_masters GROUP BY group_no');
+  const rows = await query('SELECT group_no, COUNT(*) AS count FROM part_masters WHERE deleted_at IS NULL GROUP BY group_no');
   return rows
     .map((r) => ({ group_no: String(r.group_no), count: Number(r.count) }))
     .sort((a, b) => parseInt(a.group_no.slice(1), 10) - parseInt(b.group_no.slice(1), 10));
@@ -205,16 +208,53 @@ async function listGroups() {
 async function getPart(code) {
   const key = String(code || '').trim().toUpperCase();
   if (!USE_DB) {
-    const p = mem.parts.find((x) => String(x.g1_no ?? x.part_no).toUpperCase() === key);
+    const p = mem.parts.find((x) => !isDeleted(x) && String(x.g1_no ?? x.part_no).toUpperCase() === key);
     return normalize(p, p && p.items);
   }
-  const rows = await query('SELECT * FROM part_masters WHERE UPPER(g1_no) = ?', [key]);
+  const rows = await query('SELECT * FROM part_masters WHERE deleted_at IS NULL AND UPPER(g1_no) = ?', [key]);
   if (!rows[0]) return undefined;
   const items = await query('SELECT * FROM part_master_items WHERE g1_no = ? ORDER BY sort_order', [rows[0].g1_no]);
   return normalize(rows[0], items);
 }
 
+// แถวในถังขยะ (คืน undefined ถ้าไม่มีหรือยังไม่ถูกลบ)
+async function getTrashPart(code) {
+  const key = String(code || '').trim().toUpperCase();
+  if (!USE_DB) {
+    const p = mem.parts.find((x) => isDeleted(x) && String(x.g1_no ?? x.part_no).toUpperCase() === key);
+    return p ? { ...normalize(p, p.items), deleted_at: p.deleted_at, deleted_by: p.deleted_by || null } : undefined;
+  }
+  const rows = await query('SELECT * FROM part_masters WHERE deleted_at IS NOT NULL AND UPPER(g1_no) = ?', [key]);
+  if (!rows[0]) return undefined;
+  const items = await query('SELECT * FROM part_master_items WHERE g1_no = ? ORDER BY sort_order', [rows[0].g1_no]);
+  return { ...normalize(rows[0], items), deleted_at: rows[0].deleted_at, deleted_by: rows[0].deleted_by || null };
+}
+
+// รายการในถังขยะ (ลบล่าสุดก่อน)
+async function listTrash({ group } = {}) {
+  const g = group ? String(group).trim().toUpperCase() : null;
+  if (!USE_DB) {
+    return mem.parts
+      .filter((p) => isDeleted(p) && (!g || rowGroup(p) === g))
+      .map((p) => ({ ...normalize(p, p.items), deleted_at: p.deleted_at, deleted_by: p.deleted_by || null }))
+      .sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at)));
+  }
+  const rows = g
+    ? await query('SELECT * FROM part_masters WHERE deleted_at IS NOT NULL AND group_no = ? ORDER BY deleted_at DESC', [g])
+    : await query('SELECT * FROM part_masters WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC');
+  const items = rows.length
+    ? await query('SELECT * FROM part_master_items WHERE g1_no IN (?) ORDER BY sort_order', [rows.map((r) => r.g1_no)])
+    : [];
+  const byCode = new Map();
+  for (const it of items) {
+    if (!byCode.has(it.g1_no)) byCode.set(it.g1_no, []);
+    byCode.get(it.g1_no).push(it);
+  }
+  return rows.map((r) => ({ ...normalize(r, byCode.get(r.g1_no) || []), deleted_at: r.deleted_at, deleted_by: r.deleted_by || null }));
+}
+
 // เลขถัดไปของกลุ่ม (ค่าเริ่มต้น G1 — ชื่อเดิม nextG1 ยังใช้ได้)
+// นับรวมแถวในถังขยะด้วย — เลขที่เคยใช้แล้วจะไม่ถูกใช้ซ้ำ
 async function nextCode(group = 'G1') {
   const g = String(group || 'G1').trim().toUpperCase();
   if (!USE_DB) {
@@ -232,6 +272,7 @@ async function nextG1() {
 
 // ชื่อซ้ำในกลุ่มเดียวกันไหม (เทียบแบบ trim + ไม่สนตัวพิมพ์เล็กใหญ่)
 // ชื่อซ้ำข้ามกลุ่มได้ (เช่น Part เดียวกันอยู่ทั้ง G2 และ G4) — excludeCode ใช้ตอนแก้ไข
+// นับรวมแถวในถังขยะด้วย — ชื่อที่ถูกลบยังจองอยู่จนกว่าจะลบถาวร
 async function partNameTaken(name, excludeCode, groupNo) {
   const key = String(name || '').trim().toLowerCase();
   const ex = excludeCode ? String(excludeCode).trim().toUpperCase() : null;
@@ -322,16 +363,61 @@ async function updatePart(code, b) {
   return getPart(old.part_no);
 }
 
-async function deletePart(code) {
+// ย้ายลงถังขยะ (soft delete — กู้ได้, ลบถาวรใช้ destroyPart)
+async function deletePart(code, { by } = {}) {
   const old = await getPart(code);
   if (!old) return undefined;
   if (!USE_DB) {
-    const i = mem.parts.findIndex((x) => x.id === old.id);
-    if (i >= 0) mem.parts.splice(i, 1);
+    const p = mem.parts.find((x) => x.id === old.id);
+    Object.assign(p, { deleted_at: new Date().toISOString(), deleted_by: by || null, updated_at: new Date().toISOString() });
   } else {
-    await query('DELETE FROM part_masters WHERE g1_no = ?', [old.part_no]); // items ลบตามด้วย ON DELETE CASCADE
+    await query('UPDATE part_masters SET deleted_at = NOW(), deleted_by = ? WHERE g1_no = ?', [by || null, old.part_no]);
   }
   return old;
+}
+
+// กู้คืนจากถังขยะ — ชื่อชนกับแถวที่ใช้งานอยู่คืน 409 (กันไว้ชั้นนึง ปกติเกิดไม่ได้เพราะชื่อในถังยังจองอยู่)
+async function restorePart(code) {
+  const trashed = await getTrashPart(code);
+  if (!trashed) return undefined;
+  if (await partNameTaken(trashed.part_name, trashed.part_no, trashed.group_no)) {
+    throw Object.assign(new Error(`Part Name นี้มีอยู่ในกลุ่ม ${trashed.group_no} แล้ว`), { statusCode: 409 });
+  }
+  if (!USE_DB) {
+    const p = mem.parts.find((x) => x.id === trashed.id);
+    Object.assign(p, { deleted_at: null, deleted_by: null, updated_at: new Date().toISOString() });
+  } else {
+    await query('UPDATE part_masters SET deleted_at = NULL, deleted_by = NULL WHERE g1_no = ?', [trashed.part_no]);
+  }
+  return getPart(trashed.part_no);
+}
+
+// ลบถาวร (กู้ไม่ได้) — ใช้กับแถวไหนก็ได้, route ถังขยะเช็คเองว่าต้องอยู่ในถังขยะก่อน
+async function destroyPart(code) {
+  const key = String(code || '').trim().toUpperCase();
+  if (!USE_DB) {
+    const i = mem.parts.findIndex((x) => String(x.g1_no ?? x.part_no).toUpperCase() === key);
+    if (i < 0) return undefined;
+    const [gone] = mem.parts.splice(i, 1);
+    return normalize(gone, gone.items);
+  }
+  const rows = await query('SELECT * FROM part_masters WHERE UPPER(g1_no) = ?', [key]);
+  if (!rows[0]) return undefined;
+  await query('DELETE FROM part_masters WHERE g1_no = ?', [rows[0].g1_no]); // items ลบตามด้วย ON DELETE CASCADE
+  return normalize(rows[0], []);
+}
+
+// ล้างถังขยะทั้งหมด — คืนจำนวนที่ลบ
+async function emptyTrash() {
+  if (!USE_DB) {
+    const kept = mem.parts.filter((p) => !isDeleted(p));
+    const n = mem.parts.length - kept.length;
+    mem.parts.length = 0;
+    mem.parts.push(...kept);
+    return n;
+  }
+  const res = await query('DELETE FROM part_masters WHERE deleted_at IS NOT NULL');
+  return Number(res.affectedRows || 0);
 }
 
 // ทำสำเนา — ก๊อป Spec/Measuring ไป Part ใหม่เลขถัดไปของกลุ่มเดิม (start = วันนี้)
@@ -358,4 +444,5 @@ module.exports = {
   calcExpireDate, getDaysLeft, getStatus, nextCode, nextG1,
   validatePartInput, partNameTaken,
   listParts, listGroups, getPart, createPart, updatePart, deletePart, duplicatePart,
+  getTrashPart, listTrash, restorePart, destroyPart, emptyTrash,
 };

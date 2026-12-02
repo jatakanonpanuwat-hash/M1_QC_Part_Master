@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ListOrdered, Printer, ScrollText, Search } from 'lucide-react';
-import { getGroups, getParts } from '../utils/apiClient';
+import { MotionConfig, motion } from 'motion/react';
+import { DURATION, EASE_OUT } from '../lib/motion';
+import { getGroups, getParts, logPrint } from '../utils/apiClient';
 import type { PartGroup, PartMaster, PartStatus } from '../types/part';
 import { comparePartNo, formatDateThai, todayISO } from '../lib/dates';
 import { daysLeftText } from '../components/PartsTable';
@@ -9,6 +11,7 @@ import { StatusDot } from '../components/StatusDot';
 import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
 import { Card, CardHeader } from '../components/ui/card';
+import { toast } from '../components/Toast';
 import { PrintListDoc } from '../components/print/PrintListDoc';
 import { PrintFormsDoc, type PrintFormsLayout } from '../components/print/PrintFormsDoc';
 import { ZoomablePreview, clampZoom } from '../components/print/ZoomablePreview';
@@ -34,8 +37,15 @@ const clampPickerWidth = (w: number) =>
 const selectClass =
   'pm-input h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-[#111111]';
 
+const STATUS_TH: Record<Exclude<StatusFilter, 'all'>, string> = {
+  Active: 'Active',
+  Expiring: 'ใกล้หมดอายุ',
+  Expired: 'หมดอายุแล้ว',
+};
+
 // สั่งพิมพ์ — ตั้งชื่อเอกสารให้ไฟล์ PDF ที่บันทึกชื่อสื่อความ แล้วคืนชื่อเดิมหลังพิมพ์
-function doPrint(title: string) {
+// onPrinted ทำงานหลังกล่องพิมพ์ปิด (แยกไม่ได้ว่าพิมพ์จริงหรือกดยกเลิก)
+function doPrint(title: string, onPrinted?: () => void) {
   const prev = document.title;
   document.title = title;
   const restore = () => {
@@ -44,10 +54,13 @@ function doPrint(title: string) {
   };
   window.addEventListener('afterprint', restore);
   window.print();
+  onPrinted?.();
 }
 
 // หน้าเมนูพิมพ์ — ใบสรุปรายการ (แบบชีท G1) กับฟอร์มกระดาษ SP-QC-295B (8 ใบ/หน้า หรือ 1 ใบ/หน้า)
 // ลิงก์ตรงได้: /print?tab=forms&select=G1-1,G1-2&zoom=2&layout=single
+//              /print?tab=list&group=G1&status=Expiring&sort=expire (&autoprint=1 = สั่งพิมพ์เองหลังโหลด)
+//              (&view=doc = แสดงแค่ตัวเอกสาร ไม่เอาส่วนควบคุม)
 export function PrintPage() {
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'list' ? 'list' : 'forms');
@@ -59,10 +72,18 @@ export function PrintPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // ตัวกรองฝั่งใบสรุป
-  const [listGroup, setListGroup] = useState('all');
-  const [listStatus, setListStatus] = useState<StatusFilter>('all');
-  const [listSort, setListSort] = useState<SortKey>('part');
+  // ตัวกรองฝั่งใบสรุป — ตั้งต้นจาก URL ได้ (?group=G1&status=Expiring&sort=expire)
+  const [listGroup, setListGroup] = useState(() => {
+    const g = (searchParams.get('group') || 'all').toUpperCase();
+    return g === 'ALL' ? 'all' : /^G\d+$/.test(g) ? g : 'all';
+  });
+  const [listStatus, setListStatus] = useState<StatusFilter>(() => {
+    const s = searchParams.get('status');
+    return s === 'Active' || s === 'Expiring' || s === 'Expired' ? s : 'all';
+  });
+  const [listSort, setListSort] = useState<SortKey>(() =>
+    searchParams.get('sort') === 'expire' ? 'expire' : 'part'
+  );
 
   // ตัวกรอง + ที่เลือกฝั่งฟอร์ม
   const [formsLayout, setFormsLayout] = useState<PrintFormsLayout>(
@@ -159,6 +180,51 @@ export function PrintPage() {
     [parts, selected]
   );
 
+  // สั่งพิมพ์ใบสรุป + บันทึกประวัติ
+  const printList = () => {
+    const pages = Math.ceil(listParts.length / 60);
+    doPrint(`PART-MASTER-LIST-${listGroup === 'all' ? 'ALL' : listGroup}-${todayISO()}`, () => {
+      const scope = listGroup === 'all' ? 'ทุกกลุ่ม' : `กลุ่ม ${listGroup}`;
+      const status = listStatus === 'all' ? '' : ` · ${STATUS_TH[listStatus]}`;
+      logPrint(
+        'list',
+        `พิมพ์ใบสรุป ${scope} (${listParts.length} รายการ, ${pages} หน้า)${status}`,
+        listParts.length,
+        { group: listGroup, status: listStatus, sort: listSort }
+      ).catch((err) => toast(`บันทึกประวัติไม่สำเร็จ: ${err instanceof Error ? err.message : err}`));
+    });
+  };
+
+  // สั่งพิมพ์ฟอร์ม + บันทึกประวัติ
+  const printForms = () => {
+    const title =
+      formsLayout === 'single'
+        ? `PART-MASTER-FORM-${selectedParts.length}-${todayISO()}`
+        : `PART-MASTER-FORMS-${selectedParts.length}-${todayISO()}`;
+    doPrint(title, () => {
+      const nos = selectedParts.map((p) => p.part_no);
+      const shown = nos.slice(0, 8).join(', ');
+      const more = nos.length > 8 ? ` +อีก ${nos.length - 8} ใบ` : '';
+      const layout = formsLayout === 'single' ? '1 ใบ/หน้า' : '8 ใบ/หน้า';
+      logPrint('forms', `พิมพ์ฟอร์ม ${layout} (${nos.length} ใบ): ${shown}${more}`, nos.length, {
+        layout: formsLayout,
+        part_nos: nos,
+      }).catch((err) => toast(`บันทึกประวัติไม่สำเร็จ: ${err instanceof Error ? err.message : err}`));
+    });
+  };
+
+  // พิมพ์ซ้ำจากหน้าประวัติ (?autoprint=1) — โหลดเสร็จแล้วสั่งพิมพ์เองครั้งเดียว
+  const autoPrinted = useRef(false);
+  useEffect(() => {
+    if (searchParams.get('autoprint') !== '1' || autoPrinted.current || loading || error) return;
+    autoPrinted.current = true;
+    if (tab === 'list') {
+      if (listParts.length > 0) printList();
+    } else if (selectedParts.length > 0) {
+      printForms();
+    }
+  });
+
   const toggle = (partNo: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -219,6 +285,40 @@ export function PrintPage() {
   const formsPreviewLimit =
     formsLayout === 'single' ? FORMS_SINGLE_PREVIEW_LIMIT : FORMS_PREVIEW_LIMIT;
 
+  // โหมดดูเอกสารล้วน (?view=doc) — ซ่อนทุกอย่างเหลือแค่ตัวเอกสาร (ใช้จากปุ่มดูตัวอย่างในประวัติ)
+  if (searchParams.get('view') === 'doc') {
+    return (
+      <div className="space-y-6">
+        {tab === 'forms' && (
+          <style>
+            {formsLayout === 'single'
+              ? '@page { size: A4 portrait; margin: 5mm; }'
+              : '@page { size: A4 landscape; margin: 8mm; }'}
+          </style>
+        )}
+        {tab === 'list' ? (
+          listParts.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-[#E5E7EB] bg-white py-10 text-center text-sm text-[#6B7280]">
+              ไม่พบรายการตามเงื่อนไข
+            </p>
+          ) : (
+            <PrintListDoc
+              parts={listParts}
+              groupLabel={groupLabel(listGroup)}
+              printDate={formatDateThai(today)}
+            />
+          )
+        ) : selectedParts.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-[#E5E7EB] bg-white py-10 text-center text-sm text-[#6B7280]">
+            ไม่พบเอกสาร (Part ที่เคยพิมพ์อาจถูกลบไปแล้ว)
+          </p>
+        ) : (
+          <PrintFormsDoc parts={selectedParts} layout={formsLayout} />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* แท็บฟอร์ม: 8 ใบ/หน้า = A4 นอน margin 8mm / 1 ใบ/หน้า = A4 ตั้ง margin 5mm */}
@@ -249,26 +349,12 @@ export function PrintPage() {
           ))}
         </div>
         {tab === 'list' ? (
-          <Button
-            onClick={() =>
-              doPrint(`PART-MASTER-LIST-${listGroup === 'all' ? 'ALL' : listGroup}-${today}`)
-            }
-            disabled={listParts.length === 0}
-          >
+          <Button onClick={printList} disabled={listParts.length === 0}>
             <Printer size={16} />
             พิมพ์ใบสรุป ({listParts.length} รายการ · {Math.ceil(listParts.length / 60)} หน้า)
           </Button>
         ) : (
-          <Button
-            onClick={() =>
-              doPrint(
-                formsLayout === 'single'
-                  ? `PART-MASTER-FORM-${selectedParts.length}-${today}`
-                  : `PART-MASTER-FORMS-${selectedParts.length}-${today}`
-              )
-            }
-            disabled={selectedParts.length === 0}
-          >
+          <Button onClick={printForms} disabled={selectedParts.length === 0}>
             <Printer size={16} />
             พิมพ์ฟอร์ม ({selectedParts.length} ใบ · {formsPages} หน้า)
           </Button>
@@ -283,6 +369,14 @@ export function PrintPage() {
         และปิดหัว-ท้ายกระดาษของเบราว์เซอร์เพื่อให้ตรงหน้า
       </p>
 
+      {/* สลับแท็บแล้วเนื้อหาจางเปลี่ยน */}
+      <MotionConfig reducedMotion="user">
+      <motion.div
+        key={tab}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION.base, ease: EASE_OUT }}
+      >
       {tab === 'list' ? (
         <>
           <Card className="no-print">
@@ -517,6 +611,8 @@ export function PrintPage() {
           </div>
         </div>
       )}
+      </motion.div>
+      </MotionConfig>
     </div>
   );
 }

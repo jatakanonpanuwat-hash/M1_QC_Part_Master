@@ -9,6 +9,8 @@ import { PrintPage } from './pages/PrintPage';
 import { ImportPage } from './pages/ImportPage';
 import { AboutPage } from './pages/AboutPage';
 import { LoginPage } from './pages/LoginPage';
+import { PrintHistoryPage } from './pages/PrintHistoryPage';
+import { TrashPage } from './pages/TrashPage';
 import { UsersPage } from './pages/UsersPage';
 
 const routeConfig = [
@@ -26,8 +28,10 @@ const routeConfig = [
           { path: 'parts/:partNo', Component: PartDetailPage },
           { path: 'parts/:partNo/edit', Component: PartFormPage },
           { path: 'print', Component: PrintPage },
+          { path: 'print-history', Component: PrintHistoryPage },
           { path: 'import', Component: ImportPage },
           { path: 'users', Component: UsersPage },
+          { path: 'trash', Component: TrashPage },
           { path: 'about', Component: AboutPage },
         ],
       },

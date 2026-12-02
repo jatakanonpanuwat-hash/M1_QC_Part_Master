@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { AlertTriangle, ChevronRight, Clock, Copy, Layers } from 'lucide-react';
+import { MotionConfig, motion } from 'motion/react';
+import { DURATION, EASE_OUT } from '../lib/motion';
 import { getParts } from '../utils/apiClient';
 import type { PartMaster } from '../types/part';
 import { Input } from '../components/ui/input';
 import { Card, CardHeader } from '../components/ui/card';
+import { CountUp } from '../components/CountUp';
+import { PageLoader } from '../components/PageLoader';
 import { StatusDot } from '../components/StatusDot';
 import { daysLeftText } from '../components/PartsTable';
 
@@ -58,7 +62,7 @@ export function DashboardPage() {
       .sort((a, b) => a.expire_date.localeCompare(b.expire_date));
   }, [parts, expiredQuery]);
 
-  if (loading) return <p className="text-sm text-[#6B7280]">กำลังโหลด…</p>;
+  if (loading) return <PageLoader />;
   if (error) {
     return (
       <p className="text-sm text-[#DC2626]">
@@ -76,15 +80,25 @@ export function DashboardPage() {
   const maxGroup = Math.max(1, ...byGroup.map((g) => g.count));
 
   return (
-    <div className="space-y-6">
-      {/* แถวสถิติ 4 การ์ด */}
+    <MotionConfig reducedMotion="user">
+      <div className="space-y-6">
+      {/* แถวสถิติ 4 การ์ด — ไล่กันเข้ามาทีละใบ + ตัวเลขนับขึ้น */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {cells.map((c) => (
-          <Card key={c.label} className="relative overflow-hidden px-5 py-4">
-            <span className={`absolute inset-x-0 top-0 h-0.5 ${c.bar}`} />
-            <div className={`text-3xl font-bold ${c.color}`}>{c.value}</div>
-            <div className="mt-1 text-xs text-[#6B7280]">{c.label}</div>
-          </Card>
+        {cells.map((c, i) => (
+          <motion.div
+            key={c.label}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: i * 0.05, duration: DURATION.slow, ease: EASE_OUT }}
+          >
+            <Card className="relative overflow-hidden px-5 py-4">
+              <span className={`absolute inset-x-0 top-0 h-0.5 ${c.bar}`} />
+              <div className={`text-3xl font-bold ${c.color}`}>
+                <CountUp value={c.value} />
+              </div>
+              <div className="mt-1 text-xs text-[#6B7280]">{c.label}</div>
+            </Card>
+          </motion.div>
         ))}
       </div>
 
@@ -200,9 +214,11 @@ export function DashboardPage() {
                   >
                     <span className="w-10 shrink-0 font-mono text-xs group-hover:text-[#0066B3]">{g.group_no}</span>
                     <span className="h-2 flex-1 overflow-hidden rounded-full bg-[#F3F4F6]">
-                      <span
+                      <motion.span
                         className="block h-full rounded-full bg-[#0066B3]"
-                        style={{ width: `${(g.count / maxGroup) * 100}%` }}
+                        initial={{ width: 0 }}
+                        animate={{ width: `${(g.count / maxGroup) * 100}%` }}
+                        transition={{ duration: 0.8, ease: EASE_OUT, delay: 0.15 }}
                       />
                     </span>
                     <span className="w-8 shrink-0 text-right font-mono text-xs text-[#6B7280]">{g.count}</span>
@@ -213,6 +229,7 @@ export function DashboardPage() {
           )}
         </Card>
       </div>
-    </div>
+      </div>
+    </MotionConfig>
   );
 }

@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent, InputHTMLAttributes, ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { KeyRound, LogIn, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, LogIn, UserPlus } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Spinner } from '../components/Spinner';
-import logoUrl from '../../assets/minebeamitsumi-logo.png';
+import { register as apiRegister } from '../utils/apiClient';
+import logoUrl from '../../assets/part-master-logo.png';
 
 // ปลายทางหลัง login ต้องเป็น path ภายในเว็บเท่านั้น (กัน open redirect)
 function safeFrom(value: unknown): string {
@@ -24,12 +25,31 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
+// ช่องรหัสผ่านแบบมีปุ่มดวงตา — กดเพื่อดูรหัสชั่วคราว กดอีกทีเพื่อซ่อน
+function PasswordInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <Input {...props} type={show ? 'text' : 'password'} className={className ? `${className} pr-10` : 'pr-10'} />
+      <button
+        type="button"
+        onClick={() => setShow((s) => !s)}
+        aria-label={show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+        title={show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-[#6B7280] hover:text-[#0066B3]"
+      >
+        {show ? <EyeOff size={16} /> : <Eye size={16} />}
+      </button>
+    </div>
+  );
+}
+
 function Centered({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F9FAFB] px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex justify-center">
-          <img src={logoUrl} alt="MinebeaMitsumi" className="h-9 w-auto" />
+          <img src={logoUrl} alt="Part Master" className="h-24 w-auto" />
         </div>
         <Card>
           <CardContent className="p-6">{children}</CardContent>
@@ -54,6 +74,8 @@ export function LoginPage() {
   const [adminSecret, setAdminSecret] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [registered, setRegistered] = useState<string | null>(null); // ชื่อผู้ใช้ที่สมัครสำเร็จ (รอ Admin เปิดใช้)
 
   if (loading) {
     return (
@@ -94,6 +116,44 @@ export function LoginPage() {
     }
   };
 
+  const onRegister = async (e: FormEvent) => {
+    e.preventDefault();
+    if (password !== confirm) {
+      setError('รหัสผ่านสองช่องไม่ตรงกัน');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await apiRegister({
+        username: username.trim(),
+        password,
+        display_name: displayName.trim() || username.trim(),
+        ...(employeeId.trim() ? { employee_id: employeeId.trim() } : {}),
+      });
+      setRegistered(r.user.username);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'สมัครสมาชิกไม่สำเร็จ');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // สลับระหว่างฟอร์ม login / ลงทะเบียน — ล้างรหัสกับ error ทุกครั้งกันค่าค้างข้ามฟอร์ม
+  const goRegister = () => {
+    setMode('register');
+    setPassword('');
+    setConfirm('');
+    setError(null);
+  };
+  const goLogin = () => {
+    setMode('login');
+    setRegistered(null);
+    setPassword('');
+    setConfirm('');
+    setError(null);
+  };
+
   const onSetup = async (e: FormEvent) => {
     e.preventDefault();
     if (password !== confirm) {
@@ -118,14 +178,22 @@ export function LoginPage() {
     }
   };
 
+  const showRegister = !needsSetup && mode === 'register';
+
   return (
     <Centered>
       <h1 className="flex items-center gap-2 text-lg font-semibold text-[#111111]">
-        {needsSetup ? <UserPlus size={20} className="text-[#0066B3]" /> : <LogIn size={20} className="text-[#0066B3]" />}
-        {needsSetup ? 'สร้างบัญชี Admin คนแรก' : 'เข้าสู่ระบบ'}
+        {needsSetup || showRegister
+          ? <UserPlus size={20} className="text-[#0066B3]" />
+          : <LogIn size={20} className="text-[#0066B3]" />}
+        {needsSetup ? 'สร้างบัญชี Admin คนแรก' : showRegister ? 'ลงทะเบียน' : 'เข้าสู่ระบบ'}
       </h1>
       <p className="mt-1 text-sm text-[#6B7280]">
-        {needsSetup ? 'ยังไม่มีบัญชีในระบบ — สร้างบัญชีผู้ดูแลก่อนเริ่มใช้งาน' : 'กรอกชื่อผู้ใช้กับรหัสผ่านเพื่อเข้าใช้งาน Part Master'}
+        {needsSetup
+          ? 'ยังไม่มีบัญชีในระบบ — สร้างบัญชีผู้ดูแลก่อนเริ่มใช้งาน'
+          : showRegister
+            ? 'สมัครเป็น Editor — ส่งแล้วรอ Admin เปิดใช้งานบัญชี'
+            : 'กรอกชื่อผู้ใช้กับรหัสผ่านเพื่อเข้าใช้งาน Part Master'}
       </p>
 
       {error && (
@@ -161,18 +229,64 @@ export function LoginPage() {
             สร้างบัญชีและเข้าสู่ระบบ
           </Button>
         </form>
+      ) : showRegister ? (
+        registered ? (
+          <div className="mt-4 flex flex-col items-center gap-3 py-2 text-center">
+            <p role="status" className="w-full rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
+              สมัครสมาชิกสำเร็จ! บัญชี <span className="font-mono font-medium">{registered}</span> กำลังรอ
+              Admin เปิดใช้งาน — แล้วค่อยกลับมาเข้าสู่ระบบ
+            </p>
+            <Button type="button" variant="secondary" onClick={goLogin}>
+              กลับไปหน้าเข้าสู่ระบบ
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={onRegister} className="mt-4 flex flex-col gap-3">
+            <Field label="ชื่อผู้ใช้" hint="a-z, 0-9, . _ - ยาว 3-40 ตัว">
+              <Input value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} autoComplete="username" autoFocus />
+            </Field>
+            <Field label="ชื่อที่แสดง">
+              <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="เช่น สมชาย ใจดี" autoComplete="nickname" />
+            </Field>
+            <Field label="รหัสพนักงาน (ไม่บังคับ)">
+              <Input value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} autoComplete="off" />
+            </Field>
+            <Field label="รหัสผ่าน" hint="อย่างน้อย 6 ตัว">
+              <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete="new-password" />
+            </Field>
+            <Field label="ยืนยันรหัสผ่าน">
+              <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={6} autoComplete="new-password" />
+            </Field>
+            <Button type="submit" disabled={busy} className="mt-1 w-full">
+              {busy ? <Spinner size={16} /> : <UserPlus size={16} />}
+              สมัครสมาชิก
+            </Button>
+            <p className="text-center text-sm text-[#6B7280]">
+              มีบัญชีแล้ว?{' '}
+              <button type="button" onClick={goLogin} className="font-medium text-[#0066B3] hover:underline">
+                เข้าสู่ระบบ
+              </button>
+            </p>
+          </form>
+        )
       ) : (
         <form onSubmit={onLogin} className="mt-4 flex flex-col gap-3">
           <Field label="ชื่อผู้ใช้">
             <Input value={username} onChange={(e) => setUsername(e.target.value)} required autoComplete="username" autoFocus />
           </Field>
           <Field label="รหัสผ่าน">
-            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
           </Field>
           <Button type="submit" disabled={busy} className="mt-1 w-full">
             {busy ? <Spinner size={16} /> : <LogIn size={16} />}
             เข้าสู่ระบบ
           </Button>
+          <p className="text-center text-sm text-[#6B7280]">
+            ยังไม่มีบัญชี?{' '}
+            <button type="button" onClick={goRegister} className="font-medium text-[#0066B3] hover:underline">
+              ลงทะเบียน
+            </button>
+          </p>
         </form>
       )}
     </Centered>

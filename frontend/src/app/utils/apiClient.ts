@@ -73,6 +73,13 @@ export async function setupFirstAdmin(data: {
   return request('api/auth/setup', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(data) });
 }
 
+/** สมัครสมาชิกเอง — ได้ Editor สถานะปิดใช้ ต้องรอ Admin เปิดก่อนจึงเข้าได้ (ไม่ได้ token กลับ) */
+export async function register(data: {
+  username: string; password: string; display_name: string; employee_id?: string;
+}): Promise<{ ok: boolean; user: AuthUser }> {
+  return request('api/auth/register', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(data) });
+}
+
 export interface UserPayload {
   username?: string;
   password?: string;
@@ -186,6 +193,34 @@ export async function duplicatePart(partNo: string, adminSecret: string): Promis
   });
 }
 
+// ---------- trash ----------
+export interface TrashPart extends PartMaster {
+  deleted_at: string;
+  deleted_by: string | null;
+}
+
+/** รายการในถังขยะ (ลบล่าสุดก่อน) */
+export async function getTrash(group?: string): Promise<TrashPart[]> {
+  const q = group && group !== 'all' ? `?group=${encodeURIComponent(group)}` : '';
+  return request<TrashPart[]>(`api/parts/trash${q}`);
+}
+
+/** กู้คืนจากถังขยะ */
+export async function restorePart(partNo: string): Promise<PartMaster> {
+  return request<PartMaster>(`api/parts/trash/${encodeURIComponent(partNo)}/restore`, { method: 'POST' });
+}
+
+/** ลบถาวร (กู้ไม่ได้) */
+export async function destroyPart(partNo: string): Promise<void> {
+  await request<{ ok: boolean }>(`api/parts/trash/${encodeURIComponent(partNo)}`, { method: 'DELETE' });
+}
+
+/** ล้างถังขยะทั้งหมด — คืนจำนวนที่ลบ */
+export async function emptyTrash(): Promise<number> {
+  const r = await request<{ ok: boolean; count: number }>('api/parts/trash', { method: 'DELETE' });
+  return r.count;
+}
+
 /** ลิงก์ดาวน์โหลดไฟล์ backup (ระบุกลุ่มได้) */
 export function exportUrl(format: 'csv' | 'json' | 'xlsx', group?: string): string {
   const q = group && group !== 'all' ? `&group=${encodeURIComponent(group)}` : '';
@@ -222,4 +257,39 @@ export async function previewImport(files: File[], adminSecret: string): Promise
 export async function getLogs(limit = 200, itemId?: string): Promise<LogEntry[]> {
   const q = itemId ? `&item_id=${encodeURIComponent(itemId)}` : '';
   return request<LogEntry[]>(`api/logs?limit=${limit}${q}`);
+}
+
+// ---------- print history (แยกจาก LOG) ----------
+export type PrintKind = 'list' | 'forms';
+/** พารามิเตอร์ที่ใช้พิมพ์ — สำหรับดูตัวอย่าง/พิมพ์ซ้ำ (แถวเก่า = null) */
+export interface PrintParams {
+  group?: string;
+  status?: string;
+  sort?: string;
+  layout?: 'single' | '8up';
+  part_nos?: string[];
+}
+export interface PrintHistoryEntry {
+  id: number;
+  timestamp: string;
+  employee_id: string | null;
+  employee_name: string | null;
+  kind: PrintKind;
+  details: string | null;
+  part_count: number;
+  params: PrintParams | null;
+}
+
+export async function getPrintHistory(limit = 200, kind?: PrintKind): Promise<PrintHistoryEntry[]> {
+  const k = kind ? `&kind=${kind}` : '';
+  return request<PrintHistoryEntry[]>(`api/print-history?limit=${limit}${k}`);
+}
+
+/** บันทึกประวัติการสั่งพิมพ์ 1 ครั้ง (ต้อง login) */
+export async function logPrint(kind: PrintKind, details: string, partCount: number, params: PrintParams): Promise<void> {
+  await request<{ ok: boolean }>('api/print-history', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ kind, details, part_count: partCount, params }),
+  });
 }

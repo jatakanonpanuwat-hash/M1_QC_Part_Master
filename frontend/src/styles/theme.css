@@ -12,6 +12,10 @@
   --color-pm-blue-light: #eff6ff;
   --color-pm-warning: #d97706;
   --color-pm-danger: #dc2626;
+
+  /* ทรานซิชันเริ่มต้นของคลาส transition-* (hover ปุ่ม/ลิงก์) — นุ่มกว่า 150ms ค่าเดิม */
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body {

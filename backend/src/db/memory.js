@@ -7,6 +7,7 @@ const { STORE_FILE } = require('../config');
 const mem = {
   parts: [], // Part Master — แต่ละตัวฝัง items ไว้ข้างใน { ..., items: [{ item_no, spec_text, measuring_value }] }
   logs: [],
+  print_history: [], // ประวัติการสั่งพิมพ์ใบเอกสาร (แยกจาก LOG)
   settings: {},
   users: [], // บัญชีผู้ใช้ (src/auth.js)
 };
@@ -15,7 +16,7 @@ let lastSaved = '';
 
 function storeSnapshot() {
   return JSON.stringify({
-    parts: mem.parts, logs: mem.logs, settings: mem.settings, users: mem.users,
+    parts: mem.parts, logs: mem.logs, print_history: mem.print_history, settings: mem.settings, users: mem.users,
   });
 }
 
@@ -25,6 +26,7 @@ function loadStore() {
     const data = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8'));
     mem.parts.push(...(data.parts || []));
     mem.logs.push(...(data.logs || []));
+    mem.print_history.push(...(data.print_history || []));
     Object.assign(mem.settings, data.settings || {});
     mem.users.push(...(data.users || []));
     lastSaved = storeSnapshot();
