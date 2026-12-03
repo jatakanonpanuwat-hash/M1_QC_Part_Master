@@ -29,6 +29,7 @@ export function suggestFrom(values: string[]): SuggestOption[] {
 // ช่องกรอกแบบ dropdown ที่พิมพ์ได้
 // strict = เลือกได้เฉพาะค่าในรายการ (พิมพ์เพื่อกรอง ออกจากช่องแล้วค่าที่ไม่ตรงจะกลับเป็นค่าเดิม)
 // portal = วาดรายการลอยเหนือหน้าเว็บ (ใช้ในตารางที่มีสกรอลล์ — dropdown ปกติจะโดนตัด)
+// bare = ช่องพื้นฟ้าอ่อนบนกระดาษ (เห็นว่ากรอกได้ — โฟกัสแล้วเข้มขึ้น)
 export function SuggestCombobox({
   id,
   value,
@@ -38,6 +39,7 @@ export function SuggestCombobox({
   strict = false,
   emptyText = 'ยังไม่มีค่าที่เคยใช้ — พิมพ์ได้เลย',
   portal = false,
+  bare = false,
 }: {
   id?: string;
   value: string;
@@ -47,6 +49,7 @@ export function SuggestCombobox({
   strict?: boolean;
   emptyText?: string;
   portal?: boolean;
+  bare?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -223,7 +226,11 @@ export function SuggestCombobox({
         }}
         onFocus={openList}
         onKeyDown={onKeyDown}
-        className="pm-input flex h-9 w-full rounded-md border border-slate-300 bg-white py-1 pl-3 pr-8 text-sm shadow-sm placeholder:text-slate-400"
+        className={
+          bare
+            ? 'flex h-9 w-full bg-[#EFF6FF]/50 py-1 pl-1 pr-7 text-inherit placeholder:text-[#9CA3AF] focus:bg-[#EFF6FF] focus:outline-none'
+            : 'pm-input flex h-9 w-full rounded-md border border-slate-300 bg-white py-1 pl-3 pr-8 text-sm shadow-sm placeholder:text-slate-400'
+        }
       />
       <button
         type="button"

@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { FileSpreadsheet, Plus, Search, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileSpreadsheet, Plus, Search, Trash2 } from 'lucide-react';
 import { MotionConfig, motion } from 'motion/react';
 import { deletePart, exportUrl, getGroups, getParts } from '../utils/apiClient';
 import type { PartGroup, PartMaster, PartStatus } from '../types/part';
 import { comparePartNo } from '../lib/dates';
+import { useShiftSelect } from '../lib/useShiftSelect';
+import { useDeleteKey } from '../lib/useDeleteKey';
 import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
-import { PartsTable } from '../components/PartsTable';
+import { PARTS_COLUMNS, PartsTable } from '../components/PartsTable';
 import { PageLoader } from '../components/PageLoader';
 import { Confirm } from '../components/Confirm';
 import { useAdminSecret } from '../components/AdminSecret';
@@ -18,6 +20,20 @@ type StatusFilter = 'all' | PartStatus;
 type ProcessFilter = 'all' | 'Sorting 100%' | 'Inspection';
 type SortKey = 'expire' | 'part';
 
+// ปุ่มเลขหน้าแบบย่อ (1 2 … 5 6 7 … 19 20) — เกิน 7 หน้าค่อยย่อ
+function pageWindow(current: number, total: number): (number | '…')[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const nums = [...new Set([1, 2, current - 1, current, current + 1, total - 1, total])]
+    .filter((n) => n >= 1 && n <= total)
+    .sort((a, b) => a - b);
+  const out: (number | '…')[] = [];
+  nums.forEach((n, i) => {
+    if (i > 0 && n - nums[i - 1] > 1) out.push('…');
+    out.push(n);
+  });
+  return out;
+}
+
 export function PartsPage() {
   const [searchParams] = useSearchParams();
   const [parts, setParts] = useState<PartMaster[]>([]);
@@ -27,6 +43,8 @@ export function PartsPage() {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [process, setProcess] = useState<ProcessFilter>('all');
   const [sortKey, setSortKey] = useState<SortKey>('expire');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(100);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -48,6 +66,11 @@ export function PartsPage() {
 
   useEffect(reload, []);
 
+  // เปลี่ยนตัวกรอง/ข้อมูลมาใหม่ → กลับหน้า 1
+  useEffect(() => {
+    setPage(1);
+  }, [query, group, status, process, sortKey, parts]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = parts.filter(
@@ -65,21 +88,39 @@ export function PartsPage() {
     return list;
   }, [parts, query, group, status, process, sortKey]);
 
-  // ติ๊กเลือกทีละแถว / ทั้งหมดที่เห็น (ลบหลายรายการ)
-  const toggleOne = (partNo: string) =>
+  // แบ่งหน้า — ติ๊กเลือกทั้งหมด = ทั้งหน้าที่เห็น, รายการที่ติ๊กไว้ไม่หายเมื่อเปลี่ยนหน้า
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageStart = (safePage - 1) * pageSize;
+  const pageItems = filtered.slice(pageStart, pageStart + pageSize);
+
+  // ติ๊กเลือกทีละแถว / ทั้งหมดที่เห็น (ลบหลายรายการ) — กด Shift ค้าง = เลือกเป็นช่วงถึงแถวนี้
+  const [trackShift, resetShift] = useShiftSelect();
+  const toggleOne = (partNo: string, index: number, shift: boolean) => {
+    const range = trackShift(index, shift);
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(partNo)) next.delete(partNo);
+      if (range) range.forEach((i) => next.add(pageItems[i].part_no));
+      else if (next.has(partNo)) next.delete(partNo);
       else next.add(partNo);
       return next;
     });
+  };
   const toggleAll = (selectAll: boolean) =>
     setSelected((prev) => {
       const next = new Set(prev);
-      if (selectAll) filtered.forEach((p) => next.add(p.part_no));
-      else filtered.forEach((p) => next.delete(p.part_no));
+      if (selectAll) pageItems.forEach((p) => next.add(p.part_no));
+      else pageItems.forEach((p) => next.delete(p.part_no));
       return next;
     });
+
+  // เปลี่ยนหน้า/ข้อมูล → ลืมจุดเริ่มช่วง (index อ้างถึงแถวที่เห็นเท่านั้น)
+  useEffect(() => {
+    resetShift();
+  }, [safePage, pageSize, filtered, resetShift]);
+
+  // กด Delete = เปิดยืนยันลบรายการที่ติ๊กไว้
+  useDeleteKey(selected.size > 0 && !busy && !confirmDelete, () => setConfirmDelete(true));
   const sortedSelected = [...selected].sort(comparePartNo);
 
   const onBulkDelete = async () => {
@@ -106,7 +147,7 @@ export function PartsPage() {
   const selectClass =
     'pm-input h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-[#111111]';
 
-  if (loading) return <PageLoader />;
+  if (loading) return <PageLoader columns={PARTS_COLUMNS} filters={5} table="parts" />;
   if (error) {
     return (
       <p className="text-sm text-[#DC2626]">
@@ -181,7 +222,8 @@ export function PartsPage() {
       </div>
 
       <PartsTable
-        parts={filtered}
+        key={`${safePage}-${pageSize}`}
+        parts={pageItems}
         selected={selected}
         onToggle={toggleOne}
         onToggleAll={toggleAll}
@@ -190,6 +232,76 @@ export function PartsPage() {
           setConfirmDelete(true);
         }}
       />
+
+      {filtered.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E7EB] px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-[#6B7280]">
+            <span>
+              แสดง {pageStart + 1}–{Math.min(pageStart + pageSize, filtered.length)} จาก{' '}
+              {filtered.length} รายการ
+            </span>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+              className={selectClass}
+              aria-label="จำนวนต่อหน้า"
+            >
+              {[50, 100, 200].map((n) => (
+                <option key={n} value={n}>
+                  {n} / หน้า
+                </option>
+              ))}
+            </select>
+          </div>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setPage(safePage - 1)}
+                disabled={safePage === 1}
+                aria-label="หน้าก่อน"
+                className="rounded-md border border-[#E5E7EB] bg-white p-1.5 text-[#111111] hover:border-[#0066B3] hover:text-[#0066B3] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-[#E5E7EB] disabled:hover:text-[#111111]"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              {pageWindow(safePage, totalPages).map((n, i) =>
+                n === '…' ? (
+                  <span key={`gap-${i}`} className="px-1 text-sm text-[#9CA3AF]">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setPage(n)}
+                    aria-label={`หน้า ${n}`}
+                    aria-current={n === safePage ? 'page' : undefined}
+                    className={`h-8 min-w-8 rounded-md border px-2 text-sm ${
+                      n === safePage
+                        ? 'border-[#0066B3] bg-[#0066B3] font-medium text-white'
+                        : 'border-[#E5E7EB] bg-white text-[#111111] hover:border-[#0066B3] hover:text-[#0066B3]'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                onClick={() => setPage(safePage + 1)}
+                disabled={safePage === totalPages}
+                aria-label="หน้าถัดไป"
+                className="rounded-md border border-[#E5E7EB] bg-white p-1.5 text-[#111111] hover:border-[#0066B3] hover:text-[#0066B3] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-[#E5E7EB] disabled:hover:text-[#111111]"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {confirmDelete && (
         <Confirm

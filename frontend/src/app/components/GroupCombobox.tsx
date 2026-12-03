@@ -93,7 +93,9 @@ export function GroupCombobox({
         aria-autocomplete="list"
         autoComplete="off"
         onChange={(e) => {
-          onChange(e.target.value);
+          const v = e.target.value;
+          // พิมพ์เลขล้วน → เติม G ให้เอง (1 → G1)
+          onChange(/^\d+$/.test(v.trim()) ? `G${v.trim()}` : v);
           setTyping(true);
           setActive(0);
           setOpen(true);

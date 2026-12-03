@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import {
+  BookOpen,
   ChevronDown,
+  History,
   Import,
   Info,
   LayoutDashboard,
@@ -19,6 +21,7 @@ import {
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { DURATION, EASE_IN, EASE_OUT, SPRING_SMOOTH, dropdown } from '../lib/motion';
 import { Toaster } from './Toast';
+import { NotificationBell } from './NotificationBell';
 import { useAuth } from '../auth/AuthContext';
 import logoUrl from '../../assets/part-master-logo.png';
 
@@ -35,6 +38,7 @@ const MENUS: MenuItem[] = [
   { to: '/parts', label: 'รายการ Part Master', icon: Table2, end: false },
   { to: '/print', label: 'พิมพ์', icon: Printer, end: false },
   { to: '/print-history', label: 'ประวัติการพิมพ์', icon: ScrollText, end: false },
+  { to: '/manual', label: 'คู่มือ', icon: BookOpen, end: false },
 ];
 
 // เมนูรองในดรอปดาวน์ Other
@@ -42,6 +46,7 @@ const OTHER_MENUS: MenuItem[] = [
   { to: '/import', label: 'นำเข้า', icon: Import, end: false },
   { to: '/users', label: 'จัดการผู้ใช้', icon: Users, end: false, adminOnly: true },
   { to: '/trash', label: 'ถังขยะ', icon: Trash2, end: false },
+  { to: '/logs', label: 'Log', icon: History, end: false },
   { to: '/about', label: 'เกี่ยวกับ', icon: Info, end: false },
 ];
 
@@ -300,6 +305,8 @@ export function AppLayout() {
               <Plus size={16} className="shrink-0" />
               สร้าง Part ใหม่
             </Link>
+
+            {user && <NotificationBell />}
 
             {user && (
               <div className="hidden lg:block">

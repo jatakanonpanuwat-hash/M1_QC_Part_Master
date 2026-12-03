@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { ListOrdered, Printer, ScrollText, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ListOrdered, Printer, ScrollText, Search } from 'lucide-react';
 import { MotionConfig, motion } from 'motion/react';
 import { DURATION, EASE_OUT } from '../lib/motion';
 import { getGroups, getParts, logPrint } from '../utils/apiClient';
 import type { PartGroup, PartMaster, PartStatus } from '../types/part';
 import { comparePartNo, formatDateThai, todayISO } from '../lib/dates';
+import { useShiftSelect } from '../lib/useShiftSelect';
 import { daysLeftText } from '../components/PartsTable';
 import { StatusDot } from '../components/StatusDot';
 import { Input } from '../components/ui/input';
@@ -23,6 +24,9 @@ type SortKey = 'part' | 'expire';
 // จำนวนฟอร์มสูงสุดที่แสดงตัวอย่างบนจอ (ตอนพิมพ์จริงพิมพ์ที่เลือกทั้งหมด)
 const FORMS_PREVIEW_LIMIT = 8;
 const FORMS_SINGLE_PREVIEW_LIMIT = 3;
+
+// ตารางเลือก Part แบ่งหน้าละ 50 แถว (การ์ดแคบ จึงใช้ปุ่มก่อน/ถัดไปแบบกะทัดรัด)
+const PICK_PAGE_SIZE = 50;
 
 // ความกว้างตารางเลือก Part (พิกเซล) — ปรับด้วยการลาก แล้วจำค่าล่าสุดไว้ในเบราว์เซอร์
 const PICKER_DEFAULT_WIDTH = 384; // 24rem
@@ -101,6 +105,7 @@ export function PrintPage() {
           .filter(Boolean)
       )
   );
+  const [pickPage, setPickPage] = useState(1);
   const [pickerWidth, setPickerWidth] = useState(() => {
     try {
       return clampPickerWidth(Number(localStorage.getItem(PICKER_WIDTH_KEY)) || PICKER_DEFAULT_WIDTH);
@@ -129,6 +134,11 @@ export function PrintPage() {
       // ไม่ต้องทำอะไร
     }
   }, [pickerWidth]);
+
+  // เปลี่ยนตัวกรอง/ข้อมูลมาใหม่ → ตารางเลือกกลับหน้า 1
+  useEffect(() => {
+    setPickPage(1);
+  }, [query, formGroup, formStatus, parts]);
 
   // ระหว่างลากปรับความกว้าง — ล็อกเคอร์เซอร์กับกันเลือกข้อความทั้งหน้า
   useEffect(() => {
@@ -170,6 +180,12 @@ export function PrintPage() {
       )
       .sort((a, b) => comparePartNo(a.part_no, b.part_no));
   }, [parts, query, formGroup, formStatus]);
+
+  // หน้าที่เห็นของตารางเลือก (ที่ติ๊กไว้ไม่หายเมื่อเปลี่ยนหน้า)
+  const pickTotalPages = Math.max(1, Math.ceil(formCandidates.length / PICK_PAGE_SIZE));
+  const safePickPage = Math.min(pickPage, pickTotalPages);
+  const pickStart = (safePickPage - 1) * PICK_PAGE_SIZE;
+  const pageCandidates = formCandidates.slice(pickStart, pickStart + PICK_PAGE_SIZE);
 
   // ใบที่เลือก — เรียงตามเลข Part ก่อนพิมพ์
   const selectedParts = useMemo(
@@ -225,16 +241,30 @@ export function PrintPage() {
     }
   });
 
-  const toggle = (partNo: string) => {
+  // ติ๊กเลือก — กด Shift ค้าง = เลือกเป็นช่วงถึงแถวนี้
+  const [trackShift, resetShift] = useShiftSelect();
+  const shiftDown = useRef(false);
+  const toggle = (partNo: string, index: number, shift: boolean) => {
+    const range = trackShift(index, shift);
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(partNo)) next.delete(partNo);
+      if (range) range.forEach((i) => next.add(pageCandidates[i].part_no));
+      else if (next.has(partNo)) next.delete(partNo);
       else next.add(partNo);
       return next;
     });
   };
 
-  const selectVisible = () => {
+  // เปลี่ยนหน้า/ข้อมูล → ลืมจุดเริ่มช่วง (index อ้างถึงแถวที่เห็นเท่านั้น)
+  useEffect(() => {
+    resetShift();
+  }, [safePickPage, formCandidates, resetShift]);
+
+  const selectPage = () => {
+    setSelected((prev) => new Set([...prev, ...pageCandidates.map((p) => p.part_no)]));
+  };
+
+  const selectAllFiltered = () => {
     setSelected((prev) => new Set([...prev, ...formCandidates.map((p) => p.part_no)]));
   };
 
@@ -446,10 +476,19 @@ export function PrintPage() {
                     type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={selectVisible}
+                    onClick={selectPage}
+                    disabled={pageCandidates.length === 0}
+                  >
+                    เลือกหน้านี้ ({pageCandidates.length})
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={selectAllFiltered}
                     disabled={formCandidates.length === 0}
                   >
-                    เลือกที่เห็นทั้งหมด ({formCandidates.length})
+                    เลือกทั้งหมด ({formCandidates.length})
                   </Button>
                   <Button
                     type="button"
@@ -532,14 +571,20 @@ export function PrintPage() {
             {formCandidates.length === 0 ? (
               <p className="py-8 text-center text-sm text-[#6B7280]">ไม่พบรายการตามเงื่อนไข</p>
             ) : (
-              <ul className="max-h-80 divide-y divide-[#E5E7EB] overflow-y-auto xl:max-h-[calc(100vh-22rem)]">
-                {formCandidates.map((p) => (
+              <ul
+                key={safePickPage}
+                className="max-h-80 divide-y divide-[#E5E7EB] overflow-y-auto xl:max-h-[calc(100vh-22rem)]"
+              >
+                {pageCandidates.map((p, i) => (
                   <li key={p.part_no}>
                     <label className="flex cursor-pointer items-center gap-3 px-4 py-2 hover:bg-[#F9FAFB]">
                       <input
                         type="checkbox"
                         checked={selected.has(p.part_no)}
-                        onChange={() => toggle(p.part_no)}
+                        onClick={(e) => {
+                          shiftDown.current = e.shiftKey;
+                        }}
+                        onChange={() => toggle(p.part_no, i, shiftDown.current)}
                         className="h-4 w-4 shrink-0 accent-[#0066B3]"
                       />
                       <span className="w-20 shrink-0 font-mono text-sm">{p.part_no}</span>
@@ -554,6 +599,37 @@ export function PrintPage() {
                   </li>
                 ))}
               </ul>
+            )}
+            {pickTotalPages > 1 && (
+              <div className="flex items-center justify-between gap-2 border-t border-[#E5E7EB] px-4 py-2">
+                <span className="text-xs text-[#6B7280]">
+                  {pickStart + 1}–{Math.min(pickStart + PICK_PAGE_SIZE, formCandidates.length)} จาก{' '}
+                  {formCandidates.length}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPickPage(safePickPage - 1)}
+                    disabled={safePickPage === 1}
+                    aria-label="หน้าก่อน"
+                    className="rounded-md border border-[#E5E7EB] bg-white p-1 text-[#111111] hover:border-[#0066B3] hover:text-[#0066B3] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-[#E5E7EB] disabled:hover:text-[#111111]"
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <span className="min-w-14 text-center text-xs text-[#6B7280]">
+                    {safePickPage} / {pickTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPickPage(safePickPage + 1)}
+                    disabled={safePickPage === pickTotalPages}
+                    aria-label="หน้าถัดไป"
+                    className="rounded-md border border-[#E5E7EB] bg-white p-1 text-[#111111] hover:border-[#0066B3] hover:text-[#0066B3] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-[#E5E7EB] disabled:hover:text-[#111111]"
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
             )}
             {/* ที่จับลากปรับความกว้าง — แสดงเฉพาะตอนเรียง 2 คอลัมน์ (จอ xl ขึ้นไป) */}
             <div

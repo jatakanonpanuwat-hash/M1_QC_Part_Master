@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { FormEvent, InputHTMLAttributes, ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { Eye, EyeOff, KeyRound, LogIn, UserPlus } from 'lucide-react';
+import { motion, type Variants } from 'motion/react';
+import { DURATION, EASE_OUT } from '../lib/motion';
 import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
@@ -9,19 +11,27 @@ import { Input } from '../components/ui/input';
 import { Spinner } from '../components/Spinner';
 import { register as apiRegister } from '../utils/apiClient';
 import logoUrl from '../../assets/part-master-logo.png';
+import panelUrl from '../../assets/login-side.jpg';
 
 // ปลายทางหลัง login ต้องเป็น path ภายในเว็บเท่านั้น (กัน open redirect)
 function safeFrom(value: unknown): string {
   return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : '/';
 }
 
+// แอนิเมชันเข้า: พ่อไล่จังหวะลูกทีละชิ้น (โลโก้ → หัวข้อ → ช่องกรอก → ปุ่ม)
+const stagger: Variants = { hide: {}, show: { transition: { staggerChildren: 0.06 } } };
+const rise: Variants = {
+  hide: { opacity: 0, y: 10 },
+  show: { opacity: 1, y: 0, transition: { duration: DURATION.base, ease: EASE_OUT } },
+};
+
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <label className="block">
+    <motion.label variants={rise} className="block">
       <span className="mb-1 block text-sm text-[#111111]">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-xs text-[#6B7280]">{hint}</span>}
-    </label>
+    </motion.label>
   );
 }
 
@@ -55,6 +65,47 @@ function Centered({ children }: { children: ReactNode }) {
           <CardContent className="p-6">{children}</CardContent>
         </Card>
       </div>
+    </div>
+  );
+}
+
+// จอแบ่งครึ่ง — ซ้ายรูปโปสเตอร์เต็มแผง (จอใหญ่) ขวาฟอร์ม (มือถือเหลือแค่ฟอร์ม + โลโก้)
+// (รูปมีตัวหนังสือในตัวแล้ว เลยไม่วางข้อความทับ)
+function SplitShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid min-h-screen lg:grid-cols-2">
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: DURATION.slow, ease: EASE_OUT }}
+        className="relative hidden overflow-hidden bg-[#0066B3] lg:block"
+      >
+        <img
+          src={panelUrl}
+          alt="มินีแบมิซูมิ มุ่งมั่นสร้างคุณค่า เพื่อการพัฒนาอย่างยั่งยืน"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      </motion.div>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: DURATION.base, ease: EASE_OUT }}
+        className="flex items-center justify-center bg-[#F9FAFB] px-4 py-10"
+      >
+        <div className="w-full max-w-sm">
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: DURATION.base, ease: EASE_OUT }}
+            className="mb-6 flex justify-center"
+          >
+            <img src={logoUrl} alt="Part Master" className="h-16 w-auto max-w-full lg:h-20" />
+          </motion.div>
+          <Card>
+            <CardContent className="p-6">{children}</CardContent>
+          </Card>
+        </div>
+      </motion.div>
     </div>
   );
 }
@@ -181,67 +232,34 @@ export function LoginPage() {
   const showRegister = !needsSetup && mode === 'register';
 
   return (
-    <Centered>
-      <h1 className="flex items-center gap-2 text-lg font-semibold text-[#111111]">
-        {needsSetup || showRegister
-          ? <UserPlus size={20} className="text-[#0066B3]" />
-          : <LogIn size={20} className="text-[#0066B3]" />}
-        {needsSetup ? 'สร้างบัญชี Admin คนแรก' : showRegister ? 'ลงทะเบียน' : 'เข้าสู่ระบบ'}
-      </h1>
-      <p className="mt-1 text-sm text-[#6B7280]">
-        {needsSetup
-          ? 'ยังไม่มีบัญชีในระบบ — สร้างบัญชีผู้ดูแลก่อนเริ่มใช้งาน'
-          : showRegister
-            ? 'สมัครเป็น Editor — ส่งแล้วรอ Admin เปิดใช้งานบัญชี'
-            : 'กรอกชื่อผู้ใช้กับรหัสผ่านเพื่อเข้าใช้งาน Part Master'}
-      </p>
+    <SplitShell>
+      <motion.div variants={stagger} initial="hide" animate="show">
+        <motion.h1 variants={rise} className="flex items-center gap-2 text-lg font-semibold text-[#111111]">
+          {needsSetup || showRegister
+            ? <UserPlus size={20} className="text-[#0066B3]" />
+            : <LogIn size={20} className="text-[#0066B3]" />}
+          {needsSetup ? 'สร้างบัญชี Admin คนแรก' : showRegister ? 'ลงทะเบียน' : 'เข้าสู่ระบบ'}
+        </motion.h1>
+        <motion.p variants={rise} className="mt-1 text-sm text-[#6B7280]">
+          {needsSetup
+            ? 'ยังไม่มีบัญชีในระบบ — สร้างบัญชีผู้ดูแลก่อนเริ่มใช้งาน'
+            : showRegister
+              ? 'สมัครเป็น Editor — ส่งแล้วรอ Admin เปิดใช้งานบัญชี'
+              : 'กรอกชื่อผู้ใช้กับรหัสผ่านเพื่อเข้าใช้งาน Part Master'}
+        </motion.p>
 
-      {error && (
-        <p role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-[#DC2626]">
-          {error}
-        </p>
-      )}
+        {error && (
+          <motion.p
+            role="alert"
+            variants={rise}
+            className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-[#DC2626]"
+          >
+            {error}
+          </motion.p>
+        )}
 
-      {needsSetup ? (
-        <form onSubmit={onSetup} className="mt-4 flex flex-col gap-3">
-          <Field label="ชื่อผู้ใช้" hint="a-z, 0-9, . _ - ยาว 3-40 ตัว">
-            <Input value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} autoComplete="username" autoFocus />
-          </Field>
-          <Field label="ชื่อที่แสดง">
-            <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="เช่น สมชาย ใจดี" autoComplete="nickname" />
-          </Field>
-          <Field label="รหัสพนักงาน (ไม่บังคับ)">
-            <Input value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} autoComplete="off" />
-          </Field>
-          <Field label="รหัสผ่าน" hint="อย่างน้อย 6 ตัว">
-            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete="new-password" />
-          </Field>
-          <Field label="ยืนยันรหัสผ่าน">
-            <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={6} autoComplete="new-password" />
-          </Field>
-          {setupNeedsSecret && (
-            <Field label="รหัสผู้ดูแล (ADMIN_SECRET)" hint="server ตั้งรหัสนี้ไว้ — ต้องกรอกให้ตรง">
-              <Input type="password" value={adminSecret} onChange={(e) => setAdminSecret(e.target.value)} required autoComplete="off" />
-            </Field>
-          )}
-          <Button type="submit" disabled={busy} className="mt-1 w-full">
-            {busy ? <Spinner size={16} /> : <KeyRound size={16} />}
-            สร้างบัญชีและเข้าสู่ระบบ
-          </Button>
-        </form>
-      ) : showRegister ? (
-        registered ? (
-          <div className="mt-4 flex flex-col items-center gap-3 py-2 text-center">
-            <p role="status" className="w-full rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
-              สมัครสมาชิกสำเร็จ! บัญชี <span className="font-mono font-medium">{registered}</span> กำลังรอ
-              Admin เปิดใช้งาน — แล้วค่อยกลับมาเข้าสู่ระบบ
-            </p>
-            <Button type="button" variant="secondary" onClick={goLogin}>
-              กลับไปหน้าเข้าสู่ระบบ
-            </Button>
-          </div>
-        ) : (
-          <form onSubmit={onRegister} className="mt-4 flex flex-col gap-3">
+        {needsSetup ? (
+          <motion.form variants={stagger} onSubmit={onSetup} className="mt-4 flex flex-col gap-3">
             <Field label="ชื่อผู้ใช้" hint="a-z, 0-9, . _ - ยาว 3-40 ตัว">
               <Input value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} autoComplete="username" autoFocus />
             </Field>
@@ -252,43 +270,88 @@ export function LoginPage() {
               <Input value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} autoComplete="off" />
             </Field>
             <Field label="รหัสผ่าน" hint="อย่างน้อย 6 ตัว">
-              <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete="new-password" />
+              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete="new-password" />
             </Field>
             <Field label="ยืนยันรหัสผ่าน">
-              <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={6} autoComplete="new-password" />
+              <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={6} autoComplete="new-password" />
             </Field>
-            <Button type="submit" disabled={busy} className="mt-1 w-full">
-              {busy ? <Spinner size={16} /> : <UserPlus size={16} />}
-              สมัครสมาชิก
-            </Button>
-            <p className="text-center text-sm text-[#6B7280]">
-              มีบัญชีแล้ว?{' '}
-              <button type="button" onClick={goLogin} className="font-medium text-[#0066B3] hover:underline">
+            {setupNeedsSecret && (
+              <Field label="รหัสผู้ดูแล (ADMIN_SECRET)" hint="server ตั้งรหัสนี้ไว้ — ต้องกรอกให้ตรง">
+                <Input type="password" value={adminSecret} onChange={(e) => setAdminSecret(e.target.value)} required autoComplete="off" />
+              </Field>
+            )}
+            <motion.div variants={rise} className="mt-1">
+              <Button type="submit" disabled={busy} className="w-full">
+                {busy ? <Spinner size={16} /> : <KeyRound size={16} />}
+                สร้างบัญชีและเข้าสู่ระบบ
+              </Button>
+            </motion.div>
+          </motion.form>
+        ) : showRegister ? (
+          registered ? (
+            <div className="mt-4 flex flex-col items-center gap-3 py-2 text-center">
+              <p role="status" className="w-full rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
+                สมัครสมาชิกสำเร็จ! บัญชี <span className="font-mono font-medium">{registered}</span> กำลังรอ
+                Admin เปิดใช้งาน — แล้วค่อยกลับมาเข้าสู่ระบบ
+              </p>
+              <Button type="button" variant="secondary" onClick={goLogin}>
+                กลับไปหน้าเข้าสู่ระบบ
+              </Button>
+            </div>
+          ) : (
+            <motion.form variants={stagger} onSubmit={onRegister} className="mt-4 flex flex-col gap-3">
+              <Field label="ชื่อผู้ใช้" hint="a-z, 0-9, . _ - ยาว 3-40 ตัว">
+                <Input value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} autoComplete="username" autoFocus />
+              </Field>
+              <Field label="ชื่อที่แสดง">
+                <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="เช่น สมชาย ใจดี" autoComplete="nickname" />
+              </Field>
+              <Field label="รหัสพนักงาน (ไม่บังคับ)">
+                <Input value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} autoComplete="off" />
+              </Field>
+              <Field label="รหัสผ่าน" hint="อย่างน้อย 6 ตัว">
+                <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete="new-password" />
+              </Field>
+              <Field label="ยืนยันรหัสผ่าน">
+                <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={6} autoComplete="new-password" />
+              </Field>
+              <motion.div variants={rise} className="mt-1">
+                <Button type="submit" disabled={busy} className="w-full">
+                  {busy ? <Spinner size={16} /> : <UserPlus size={16} />}
+                  สมัครสมาชิก
+                </Button>
+              </motion.div>
+              <motion.p variants={rise} className="text-center text-sm text-[#6B7280]">
+                มีบัญชีแล้ว?{' '}
+                <button type="button" onClick={goLogin} className="font-medium text-[#0066B3] hover:underline">
+                  เข้าสู่ระบบ
+                </button>
+              </motion.p>
+            </motion.form>
+          )
+        ) : (
+          <motion.form variants={stagger} onSubmit={onLogin} className="mt-4 flex flex-col gap-3">
+            <Field label="ชื่อผู้ใช้">
+              <Input value={username} onChange={(e) => setUsername(e.target.value)} required autoComplete="username" autoFocus />
+            </Field>
+            <Field label="รหัสผ่าน">
+              <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+            </Field>
+            <motion.div variants={rise} className="mt-1">
+              <Button type="submit" disabled={busy} className="w-full">
+                {busy ? <Spinner size={16} /> : <LogIn size={16} />}
                 เข้าสู่ระบบ
+              </Button>
+            </motion.div>
+            <motion.p variants={rise} className="text-center text-sm text-[#6B7280]">
+              ยังไม่มีบัญชี?{' '}
+              <button type="button" onClick={goRegister} className="font-medium text-[#0066B3] hover:underline">
+                ลงทะเบียน
               </button>
-            </p>
-          </form>
-        )
-      ) : (
-        <form onSubmit={onLogin} className="mt-4 flex flex-col gap-3">
-          <Field label="ชื่อผู้ใช้">
-            <Input value={username} onChange={(e) => setUsername(e.target.value)} required autoComplete="username" autoFocus />
-          </Field>
-          <Field label="รหัสผ่าน">
-            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
-          </Field>
-          <Button type="submit" disabled={busy} className="mt-1 w-full">
-            {busy ? <Spinner size={16} /> : <LogIn size={16} />}
-            เข้าสู่ระบบ
-          </Button>
-          <p className="text-center text-sm text-[#6B7280]">
-            ยังไม่มีบัญชี?{' '}
-            <button type="button" onClick={goRegister} className="font-medium text-[#0066B3] hover:underline">
-              ลงทะเบียน
-            </button>
-          </p>
-        </form>
-      )}
-    </Centered>
+            </motion.p>
+          </motion.form>
+        )}
+      </motion.div>
+    </SplitShell>
   );
 }

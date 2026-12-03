@@ -62,7 +62,7 @@ export function DashboardPage() {
       .sort((a, b) => a.expire_date.localeCompare(b.expire_date));
   }, [parts, expiredQuery]);
 
-  if (loading) return <PageLoader />;
+  if (loading) return <PageLoader variant="dashboard" />;
   if (error) {
     return (
       <p className="text-sm text-[#DC2626]">

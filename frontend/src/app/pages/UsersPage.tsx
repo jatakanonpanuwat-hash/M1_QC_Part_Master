@@ -117,7 +117,7 @@ export function UsersPage() {
     );
   }
 
-  if (loading) return <PageLoader />;
+  if (loading) return <PageLoader columns={['ชื่อผู้ใช้', 'ชื่อที่แสดง', 'รหัสพนักงาน', 'สิทธิ์', 'สถานะ', 'เข้าสู่ระบบล่าสุด', 'จัดการ']} />;
 
   if (loadError) {
     return (

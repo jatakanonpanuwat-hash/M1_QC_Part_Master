@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { MotionConfig, motion } from 'motion/react';
 import { rowMotion } from '../lib/motion';
@@ -45,7 +46,7 @@ export function PartsTable({
 }: {
   parts: PartMaster[];
   selected?: Set<string>;
-  onToggle?: (partNo: string) => void;
+  onToggle?: (partNo: string, index: number, shift: boolean) => void;
   onToggleAll?: (selectAll: boolean) => void;
   onDropTrash?: (partNos: string[]) => void;
 }) {
@@ -53,6 +54,9 @@ export function PartsTable({
   const allChecked = !!selected && parts.length > 0 && parts.every((p) => selected.has(p.part_no));
   const someChecked = !!selected && parts.some((p) => selected.has(p.part_no));
   const dragCtl = useDragToTrash({ enabled: !!selected && !!onToggle && !!onDropTrash, selected, parts, onDropTrash });
+
+  // จำว่าตอนคลิกกด Shift ค้างไหม (onChange ไม่มี shiftKey ให้ — click เกิดก่อน change เสมอ)
+  const shiftDown = useRef(false);
 
   if (parts.length === 0) {
     return <p className="py-8 text-center text-sm text-[#6B7280]">ไม่พบรายการ</p>;
@@ -107,7 +111,10 @@ export function PartsTable({
                   <input
                     type="checkbox"
                     checked={selected.has(p.part_no)}
-                    onChange={() => onToggle(p.part_no)}
+                    onClick={(e) => {
+                      shiftDown.current = e.shiftKey;
+                    }}
+                    onChange={() => onToggle(p.part_no, i, shiftDown.current)}
                     className="h-4 w-4 align-middle accent-[#0066B3]"
                     aria-label={`เลือก ${p.part_no}`}
                   />

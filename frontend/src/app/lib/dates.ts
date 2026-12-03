@@ -67,3 +67,13 @@ export function formatDateThai(d: string): string {
   const [y, m, day] = d.split('-');
   return `${day}/${m}/${y}`;
 }
+
+// ถังขยะลบถาวรอัตโนมัติหลังกี่วัน — ตรงกับ backend services/trashPurge.js (RETENTION_DAYS)
+export const TRASH_RETENTION_DAYS = 30;
+
+// จำนวนวันก่อนของในถังขยะโดนลบถาวร (ศูนย์หรือติดลบ = ครบกำหนดแล้ว)
+export function trashDaysLeft(deletedAt: string): number {
+  const deleted = new Date(deletedAt).getTime();
+  if (Number.isNaN(deleted)) return TRASH_RETENTION_DAYS;
+  return TRASH_RETENTION_DAYS - Math.floor((Date.now() - deleted) / 86400000);
+}

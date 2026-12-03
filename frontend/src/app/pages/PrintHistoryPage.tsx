@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { Eye, Printer, RotateCw, ScrollText, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, Printer, RotateCw, ScrollText, Search } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { rowMotion } from '../lib/motion';
 import { getPrintHistory, type PrintHistoryEntry, type PrintKind } from '../utils/apiClient';
@@ -17,6 +17,20 @@ const KIND_TH: Record<PrintKind, string> = {
   list: 'ใบสรุป',
   forms: 'ฟอร์ม',
 };
+
+// ปุ่มเลขหน้าแบบย่อ (1 2 … 5 6 7 … 19 20) — เกิน 7 หน้าค่อยย่อ
+function pageWindow(current: number, total: number): (number | '…')[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const nums = [...new Set([1, 2, current - 1, current, current + 1, total - 1, total])]
+    .filter((n) => n >= 1 && n <= total)
+    .sort((a, b) => a - b);
+  const out: (number | '…')[] = [];
+  nums.forEach((n, i) => {
+    if (i > 0 && n - nums[i - 1] > 1) out.push('…');
+    out.push(n);
+  });
+  return out;
+}
 
 
 // ลิงก์เปิดหน้า print ตามที่เคยพิมพ์ไว้ (แถวเก่าไม่มี params = null = ปุ่มใช้ไม่ได้)
@@ -56,6 +70,8 @@ export function PrintHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [previewEntry, setPreviewEntry] = useState<PrintHistoryEntry | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(100);
 
   const reload = () => {
     setLoading(true);
@@ -68,6 +84,11 @@ export function PrintHistoryPage() {
 
   useEffect(reload, [kind]);
 
+  // เปลี่ยนตัวกรอง/ข้อมูลมาใหม่ → กลับหน้า 1
+  useEffect(() => {
+    setPage(1);
+  }, [query, kind, logs]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return logs;
@@ -78,7 +99,13 @@ export function PrintHistoryPage() {
     );
   }, [logs, query]);
 
-  if (loading) return <PageLoader />;
+  // แบ่งหน้า
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageStart = (safePage - 1) * pageSize;
+  const pageRows = filtered.slice(pageStart, pageStart + pageSize);
+
+  if (loading) return <PageLoader columns={['วันเวลา', 'ผู้พิมพ์', 'ประเภท', 'รายละเอียด', 'จัดการ']} />;
 
   if (loadError) {
     return (
@@ -128,10 +155,10 @@ export function PrintHistoryPage() {
           {logs.length === 0 ? 'ยังไม่มีประวัติการพิมพ์' : 'ไม่พบรายการที่ค้นหา'}
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="max-h-[calc(100vh-15rem)] overflow-auto">
           <table className="w-full min-w-200 text-left text-sm">
             <thead>
-              <tr className="border-b border-[#E5E7EB] text-xs text-[#6B7280]">
+              <tr className="sticky top-0 z-10 border-b border-[#E5E7EB] bg-white text-xs text-[#6B7280]">
                 <th className="whitespace-nowrap px-4 py-2.5 font-medium">วันเวลา</th>
                 <th className="whitespace-nowrap px-4 py-2.5 font-medium">ผู้พิมพ์</th>
                 <th className="whitespace-nowrap px-4 py-2.5 font-medium">ประเภท</th>
@@ -140,7 +167,7 @@ export function PrintHistoryPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((l, i) => {
+              {pageRows.map((l, i) => {
                 const canPreview = printUrl(l, false) !== null;
                 const reprint = printUrl(l, true);
                 return (
@@ -203,6 +230,76 @@ export function PrintHistoryPage() {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {filtered.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E7EB] px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-[#6B7280]">
+            <span>
+              แสดง {pageStart + 1}–{Math.min(pageStart + pageSize, filtered.length)} จาก{' '}
+              {filtered.length} รายการ
+            </span>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+              className={selectClass}
+              aria-label="จำนวนต่อหน้า"
+            >
+              {[50, 100, 200].map((n) => (
+                <option key={n} value={n}>
+                  {n} / หน้า
+                </option>
+              ))}
+            </select>
+          </div>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setPage(safePage - 1)}
+                disabled={safePage === 1}
+                aria-label="หน้าก่อน"
+                className="rounded-md border border-[#E5E7EB] bg-white p-1.5 text-[#111111] hover:border-[#0066B3] hover:text-[#0066B3] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-[#E5E7EB] disabled:hover:text-[#111111]"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              {pageWindow(safePage, totalPages).map((n, i) =>
+                n === '…' ? (
+                  <span key={`gap-${i}`} className="px-1 text-sm text-[#9CA3AF]">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setPage(n)}
+                    aria-label={`หน้า ${n}`}
+                    aria-current={n === safePage ? 'page' : undefined}
+                    className={`h-8 min-w-8 rounded-md border px-2 text-sm ${
+                      n === safePage
+                        ? 'border-[#0066B3] bg-[#0066B3] font-medium text-white'
+                        : 'border-[#E5E7EB] bg-white text-[#111111] hover:border-[#0066B3] hover:text-[#0066B3]'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                onClick={() => setPage(safePage + 1)}
+                disabled={safePage === totalPages}
+                aria-label="หน้าถัดไป"
+                className="rounded-md border border-[#E5E7EB] bg-white p-1.5 text-[#111111] hover:border-[#0066B3] hover:text-[#0066B3] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-[#E5E7EB] disabled:hover:text-[#111111]"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
         </div>
       )}
 
