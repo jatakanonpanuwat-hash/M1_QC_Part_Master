@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, InputHTMLAttributes, ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { Eye, EyeOff, KeyRound, LogIn, UserPlus } from 'lucide-react';
-import { motion, type Variants } from 'motion/react';
+import { Check, Eye, EyeOff, KeyRound, LogIn, UserPlus } from 'lucide-react';
+import { motion, useReducedMotion, type Variants } from 'motion/react';
 import { DURATION, EASE_OUT } from '../lib/motion';
 import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/ui/button';
@@ -17,6 +17,8 @@ import panelUrl from '../../assets/login-side.jpg';
 function safeFrom(value: unknown): string {
   return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : '/';
 }
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // แอนิเมชันเข้า: พ่อไล่จังหวะลูกทีละชิ้น (โลโก้ → หัวข้อ → ช่องกรอก → ปุ่ม)
 const stagger: Variants = { hide: {}, show: { transition: { staggerChildren: 0.06 } } };
@@ -127,6 +129,13 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [registered, setRegistered] = useState<string | null>(null); // ชื่อผู้ใช้ที่สมัครสำเร็จ (รอ Admin เปิดใช้)
+  const [succeeded, setSucceeded] = useState(false); // ล็อกอินผ่าน — ปุ่มเป็นติ๊กถูกเขียว
+  const [leaving, setLeaving] = useState(false); // จอจางออกก่อนเข้าเว็บ
+  const reducedMotion = useReducedMotion();
+  const mounted = useRef(true);
+  useEffect(() => () => {
+    mounted.current = false;
+  }, []);
 
   if (loading) {
     return (
@@ -151,7 +160,23 @@ export function LoginPage() {
     );
   }
 
-  if (user) return <Navigate to={from} replace />;
+  if (user && !succeeded && !leaving) return <Navigate to={from} replace />;
+
+  // เข้าสู่ระบบสำเร็จ — ปุ่มติ๊กถูกแป๊บนึง แล้วจอล็อกอินจางออกก่อนเข้าเว็บ
+  // (OS เปิดลดแอนิเมชัน = เข้าเลยไม่รอ; ออกจากหน้านี้กลางคัน = ไม่ดึงกลับ)
+  const celebrateAndGo = async () => {
+    if (reducedMotion || !mounted.current) {
+      if (mounted.current) navigate(from, { replace: true });
+      return;
+    }
+    setBusy(false);
+    setSucceeded(true);
+    await wait(650);
+    if (!mounted.current) return;
+    setLeaving(true);
+    await wait(350);
+    if (mounted.current) navigate(from, { replace: true });
+  };
 
   const onLogin = async (e: FormEvent) => {
     e.preventDefault();
@@ -159,7 +184,7 @@ export function LoginPage() {
     setError(null);
     try {
       await login(username.trim(), password);
-      navigate(from, { replace: true });
+      await celebrateAndGo();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'เข้าสู่ระบบไม่สำเร็จ');
     } finally {
@@ -221,7 +246,7 @@ export function LoginPage() {
         ...(employeeId.trim() ? { employee_id: employeeId.trim() } : {}),
         ...(setupNeedsSecret ? { admin_secret: adminSecret } : {}),
       });
-      navigate(from, { replace: true });
+      await celebrateAndGo();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'สร้างบัญชีไม่สำเร็จ');
     } finally {
@@ -232,6 +257,10 @@ export function LoginPage() {
   const showRegister = !needsSetup && mode === 'register';
 
   return (
+    <motion.div
+      animate={{ opacity: leaving ? 0 : 1, y: leaving ? -10 : 0 }}
+      transition={{ duration: 0.3, ease: EASE_OUT }}
+    >
     <SplitShell>
       <motion.div variants={stagger} initial="hide" animate="show">
         <motion.h1 variants={rise} className="flex items-center gap-2 text-lg font-semibold text-[#111111]">
@@ -281,9 +310,13 @@ export function LoginPage() {
               </Field>
             )}
             <motion.div variants={rise} className="mt-1">
-              <Button type="submit" disabled={busy} className="w-full">
-                {busy ? <Spinner size={16} /> : <KeyRound size={16} />}
-                สร้างบัญชีและเข้าสู่ระบบ
+              <Button
+                type="submit"
+                disabled={busy || succeeded}
+                className={succeeded ? 'w-full bg-green-600 hover:bg-green-700' : 'w-full'}
+              >
+                {succeeded ? <Check size={16} /> : busy ? <Spinner size={16} /> : <KeyRound size={16} />}
+                {succeeded ? 'สำเร็จ!' : 'สร้างบัญชีและเข้าสู่ระบบ'}
               </Button>
             </motion.div>
           </motion.form>
@@ -338,9 +371,13 @@ export function LoginPage() {
               <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
             </Field>
             <motion.div variants={rise} className="mt-1">
-              <Button type="submit" disabled={busy} className="w-full">
-                {busy ? <Spinner size={16} /> : <LogIn size={16} />}
-                เข้าสู่ระบบ
+              <Button
+                type="submit"
+                disabled={busy || succeeded}
+                className={succeeded ? 'w-full bg-green-600 hover:bg-green-700' : 'w-full'}
+              >
+                {succeeded ? <Check size={16} /> : busy ? <Spinner size={16} /> : <LogIn size={16} />}
+                {succeeded ? 'สำเร็จ!' : 'เข้าสู่ระบบ'}
               </Button>
             </motion.div>
             <motion.p variants={rise} className="text-center text-sm text-[#6B7280]">
@@ -353,5 +390,6 @@ export function LoginPage() {
         )}
       </motion.div>
     </SplitShell>
+    </motion.div>
   );
 }
