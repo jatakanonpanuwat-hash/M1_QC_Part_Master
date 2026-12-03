@@ -420,6 +420,29 @@ async function emptyTrash() {
   return Number(res.affectedRows || 0);
 }
 
+// ลบถาวรแถวที่อยู่ในถังขยะเกิน days วัน — คืน { count, items } (items = part_no ที่ลบ)
+async function purgeExpiredTrash(days = 30) {
+  if (!USE_DB) {
+    const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+    const expired = mem.parts.filter((p) => p.deleted_at && new Date(p.deleted_at).getTime() <= cutoff);
+    const codes = new Set(expired.map((p) => String(p.g1_no ?? p.part_no)));
+    const kept = mem.parts.filter((p) => !codes.has(String(p.g1_no ?? p.part_no)));
+    mem.parts.length = 0;
+    mem.parts.push(...kept);
+    return { count: expired.length, items: [...codes] };
+  }
+  const rows = await query(
+    'SELECT g1_no FROM part_masters WHERE deleted_at IS NOT NULL AND deleted_at <= DATE_SUB(NOW(), INTERVAL ? DAY)',
+    [days]
+  );
+  if (rows.length === 0) return { count: 0, items: [] };
+  await query(
+    'DELETE FROM part_masters WHERE deleted_at IS NOT NULL AND deleted_at <= DATE_SUB(NOW(), INTERVAL ? DAY)',
+    [days]
+  ); // items ลบตามด้วย ON DELETE CASCADE
+  return { count: rows.length, items: rows.map((r) => r.g1_no) };
+}
+
 // ทำสำเนา — ก๊อป Spec/Measuring ไป Part ใหม่เลขถัดไปของกลุ่มเดิม (start = วันนี้)
 async function duplicatePart(code) {
   const src = await getPart(code);
@@ -444,5 +467,5 @@ module.exports = {
   calcExpireDate, getDaysLeft, getStatus, nextCode, nextG1,
   validatePartInput, partNameTaken,
   listParts, listGroups, getPart, createPart, updatePart, deletePart, duplicatePart,
-  getTrashPart, listTrash, restorePart, destroyPart, emptyTrash,
+  getTrashPart, listTrash, restorePart, destroyPart, emptyTrash, purgeExpiredTrash,
 };
