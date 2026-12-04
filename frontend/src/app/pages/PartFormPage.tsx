@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft, Save } from 'lucide-react';
+import { motion } from 'motion/react';
+import { DURATION, EASE_OUT } from '../lib/motion';
 import {
   createPart,
   getGroups,
@@ -239,7 +241,11 @@ export function PartFormPage() {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5 pb-24 lg:pb-0">
       {/* หัวหน้า */}
-      <div>
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION.base, ease: EASE_OUT }}
+      >
         <button
           type="button"
           onClick={() => navigate(-1)}
@@ -251,14 +257,19 @@ export function PartFormPage() {
         <p className="text-sm text-[#6B7280]">
           กรอกข้อมูลลงบนเอกสารได้เลย · Expire date คำนวณให้อัตโนมัติ (Start + 180 วัน)
         </p>
-      </div>
+      </motion.div>
 
       {formError && (
         <p className="rounded-md border border-[#DC2626] bg-red-50 px-3 py-2 text-sm text-[#DC2626]">{formError}</p>
       )}
 
       {/* แถวกลุ่ม — ขับเลข Part อัตโนมัติ (กลุ่มไม่มีบนกระดาษ เลยแยกไว้ข้างนอก) */}
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3">
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION.base, ease: EASE_OUT, delay: 0.06 }}
+        className="flex flex-wrap items-center gap-3 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3"
+      >
         <label className="text-sm font-medium">กลุ่ม</label>
         <div className="w-36">
           <GroupCombobox value={groupNo} groups={knownGroups} onChange={onGroupChange} readOnly={isEdit} />
@@ -266,10 +277,15 @@ export function PartFormPage() {
         {!isEdit && (
           <span className="text-xs text-[#6B7280]">พิมพ์แค่เลขก็ได้ (1 → G1) · รันเลข Part อัตโนมัติตามกลุ่ม</span>
         )}
-      </div>
+      </motion.div>
 
       {/* กระดาษแบบกรอกได้ */}
-      <div className="overflow-x-auto">
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION.base, ease: EASE_OUT, delay: 0.12 }}
+        className="overflow-x-auto"
+      >
         <div className="min-w-[36rem]">
           <PartSheetForm
             partNo={partNoValue}
@@ -305,10 +321,15 @@ export function PartFormPage() {
             onRemoveRow={removeRow}
           />
         </div>
-      </div>
+      </motion.div>
 
       {/* ปุ่ม — มือถือติดล่างจอ */}
-      <div className="fixed inset-x-0 bottom-0 z-20 space-y-2 border-t border-[#E5E7EB] bg-white/95 p-3 backdrop-blur lg:static lg:rounded-lg lg:border lg:bg-white lg:p-4">
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION.base, ease: EASE_OUT, delay: 0.18 }}
+        className="fixed inset-x-0 bottom-0 z-20 space-y-2 border-t border-[#E5E7EB] bg-white/95 p-3 backdrop-blur lg:static lg:rounded-lg lg:border lg:bg-white lg:p-4"
+      >
         {formError && <p className="text-xs text-[#DC2626]">{formError}</p>}
         <AdminSecretField secret={secret} required={adminRequired} onChange={setSecret} />
         <div className="flex flex-wrap gap-2">
@@ -332,7 +353,7 @@ export function PartFormPage() {
             ยกเลิก
           </Button>
         </div>
-      </div>
+      </motion.div>
 
       {confirmSave && (
         <Confirm

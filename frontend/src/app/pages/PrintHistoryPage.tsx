@@ -10,6 +10,7 @@ import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { PrintPreviewModal } from '../components/PrintPreviewModal';
 import { PageLoader } from '../components/PageLoader';
+import { AppSelect } from '../components/ui/app-select';
 
 type KindFilter = 'all' | PrintKind;
 
@@ -118,9 +119,6 @@ export function PrintHistoryPage() {
     );
   }
 
-  const selectClass =
-    'pm-input h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-[#111111]';
-
   return (
     <MotionConfig reducedMotion="user">
     <Card>
@@ -130,11 +128,16 @@ export function PrintHistoryPage() {
           ประวัติการพิมพ์ <span className="text-[#0066B3]">{filtered.length}</span>
         </h2>
         <div className="flex flex-wrap items-center gap-2">
-          <select value={kind} onChange={(e) => setKind(e.target.value as KindFilter)} className={selectClass}>
-            <option value="all">ประเภท: ทั้งหมด</option>
-            <option value="list">ใบสรุป</option>
-            <option value="forms">ฟอร์ม</option>
-          </select>
+          <AppSelect
+            value={kind}
+            onChange={(v) => setKind(v as KindFilter)}
+            ariaLabel="ประเภท"
+            options={[
+              { value: 'all', label: 'ประเภท: ทั้งหมด' },
+              { value: 'list', label: 'ใบสรุป' },
+              { value: 'forms', label: 'ฟอร์ม' },
+            ]}
+          />
           <div className="relative w-full sm:w-64">
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
             <Input
@@ -240,21 +243,15 @@ export function PrintHistoryPage() {
               แสดง {pageStart + 1}–{Math.min(pageStart + pageSize, filtered.length)} จาก{' '}
               {filtered.length} รายการ
             </span>
-            <select
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
+            <AppSelect
+              value={String(pageSize)}
+              onChange={(v) => {
+                setPageSize(Number(v));
                 setPage(1);
               }}
-              className={selectClass}
-              aria-label="จำนวนต่อหน้า"
-            >
-              {[50, 100, 200].map((n) => (
-                <option key={n} value={n}>
-                  {n} / หน้า
-                </option>
-              ))}
-            </select>
+              ariaLabel="จำนวนต่อหน้า"
+              options={[50, 100, 200].map((n) => ({ value: String(n), label: `${n} / หน้า` }))}
+            />
           </div>
           {totalPages > 1 && (
             <div className="flex items-center gap-1">

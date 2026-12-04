@@ -9,7 +9,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  MoreHorizontal,
   Plus,
   Printer,
   ScrollText,
@@ -19,9 +18,11 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { DURATION, EASE_IN, EASE_OUT, SPRING_SMOOTH, dropdown } from '../lib/motion';
+import { DURATION, EASE_IN, EASE_OUT, dropdown } from '../lib/motion';
 import { Toaster } from './Toast';
 import { NotificationBell } from './NotificationBell';
+import GooeyNav from './GooeyNav';
+import { AppSelect } from './ui/app-select';
 import { useAuth } from '../auth/AuthContext';
 import logoUrl from '../../assets/part-master-logo.png';
 
@@ -142,93 +143,6 @@ function UserMenu({ user, onLogout }: { user: User; onLogout: () => void }) {
   );
 }
 
-/** เมนู Other — ดรอปดาวน์รวมเมนูรอง (จัดการผู้ใช้, เกี่ยวกับ) */
-function OtherMenu({ items }: { items: MenuItem[] }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const { pathname } = useLocation();
-  // pathname รวม basename (/pastmaster/...) — เทียบแค่ท้าย path
-  const active = items.some((m) => pathname.endsWith(m.to));
-
-  // เปลี่ยนหน้าแล้วปิดดรอปดาวน์
-  useEffect(() => setOpen(false), [pathname]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  if (items.length === 0) return null;
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className={`relative flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors ${
-          active
-            ? 'font-medium text-[#0066B3]'
-            : 'text-[#4B5563] hover:bg-[#F9FAFB] hover:text-[#111111]'
-        }`}
-      >
-        {active && (
-          <motion.span
-            layoutId="nav-pill"
-            className="absolute inset-0 rounded-md bg-[#EFF6FF]"
-            transition={SPRING_SMOOTH}
-          />
-        )}
-        <MoreHorizontal size={16} className="relative z-10 shrink-0" />
-        <span className="relative z-10">Other</span>
-        <ChevronDown
-          size={14}
-          className={`relative z-10 shrink-0 text-[#6B7280] transition-transform ${open ? 'rotate-180' : ''}`}
-        />
-      </button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="menu"
-            {...dropdown}
-            className="absolute left-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-lg border border-[#E5E7EB] bg-white py-1 shadow-lg"
-          >
-            {items.map((m) => (
-              <NavLink
-                key={m.to}
-                to={m.to}
-                end={m.end}
-                role="menuitem"
-                className={({ isActive }) =>
-                  `flex items-center gap-2.5 px-4 py-2.5 text-sm ${
-                    isActive
-                      ? 'bg-[#EFF6FF] font-medium text-[#0066B3]'
-                      : 'text-[#111111] hover:bg-[#F9FAFB]'
-                  }`
-                }
-              >
-                <m.icon size={16} className="shrink-0" />
-                {m.label}
-              </NavLink>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
 export function AppLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -243,6 +157,17 @@ export function AppLayout() {
     user?.role === 'admin' ? items : items.filter((m) => !m.adminOnly);
   const visibleMenus = show(MENUS);
   const visibleOther = show(OTHER_MENUS);
+
+  // GooeyNav ชี้เมนูหลักตาม path (ตรรกะเดียวกับ NavLink end) — อยู่เมนูรอง = ซ่อนเม็ดสี
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const appPath = base && pathname.startsWith(base) ? pathname.slice(base.length) || '/' : pathname;
+  const gooIndex = visibleMenus.findIndex((m) =>
+    m.end ? appPath === m.to : appPath === m.to || appPath.startsWith(`${m.to}/`)
+  );
+  const gooMatched = gooIndex >= 0;
+  // เมนูรองที่ตรงกับ path ปัจจุบัน (ไม่ตรงเลย = โชว์คำว่า Other)
+  const otherMatch = visibleOther.find((m) => appPath === m.to || appPath.startsWith(`${m.to}/`));
+  const otherTo = otherMatch?.to ?? '';
 
   const handleLogout = () => {
     logout();
@@ -263,36 +188,37 @@ export function AppLayout() {
 
           {/* กลาง: เมนูหลัก — แถบพื้นหลังเลื่อนตามเมนูที่เลือก */}
           <MotionConfig reducedMotion="user">
-            <nav className="hidden items-center gap-1 lg:flex">
-              {visibleMenus.map((m) => (
-                <NavLink
-                  key={m.to}
-                  to={m.to}
-                  end={m.end}
-                  className={({ isActive }) =>
-                    `relative flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors ${
-                      isActive
-                        ? 'font-medium text-[#0066B3]'
-                        : 'text-[#4B5563] hover:bg-[#F9FAFB] hover:text-[#111111]'
-                    }`
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      {isActive && (
-                        <motion.span
-                          layoutId="nav-pill"
-                          className="absolute inset-0 rounded-md bg-[#EFF6FF]"
-                          transition={SPRING_SMOOTH}
-                        />
-                      )}
-                      <m.icon size={16} className="relative z-10 shrink-0" />
-                      <span className="relative z-10">{m.label}</span>
-                    </>
-                  )}
-                </NavLink>
-              ))}
-              <OtherMenu items={visibleOther} />
+            <nav className="hidden items-center gap-1 lg:flex" aria-label="เมนูหลัก">
+              <GooeyNav
+                items={visibleMenus.map((m) => ({
+                  label: m.label,
+                  icon: <m.icon size={16} />,
+                }))}
+                initialActiveIndex={Math.max(0, gooIndex)}
+                activeIndex={gooMatched ? gooIndex : 0}
+                onChange={(index) => navigate(visibleMenus[index].to)}
+                theme="light"
+                color={gooMatched ? '#0066B3' : 'rgba(0,0,0,0)'}
+                activeTextColor={gooMatched ? '#ffffff' : '#4B5563'}
+              />
+              {visibleOther.length > 0 && (
+                <AppSelect
+                  value={otherTo}
+                  onChange={(v) => navigate(v)}
+                  ariaLabel="เมนูรอง"
+                  placeholder="Other"
+                  menuWidth={208}
+                  options={visibleOther.map((m) => ({
+                    value: m.to,
+                    label: (
+                      <span className="flex items-center gap-2">
+                        <m.icon size={14} />
+                        {m.label}
+                      </span>
+                    ),
+                  }))}
+                />
+              )}
             </nav>
           </MotionConfig>
 
@@ -300,7 +226,7 @@ export function AppLayout() {
           <div className="ml-auto flex items-center gap-2">
             <Link
               to="/parts/new"
-              className="hidden h-9 items-center gap-1 whitespace-nowrap rounded-md bg-[#0066B3] px-3 text-sm font-medium text-white shadow-sm hover:bg-[#005494] sm:inline-flex"
+              className="hidden h-9 items-center gap-1 whitespace-nowrap rounded-md bg-[#0066B3] px-3 text-sm font-medium text-white shadow-sm transition-transform hover:bg-[#005494] active:scale-[0.97] sm:inline-flex"
             >
               <Plus size={16} className="shrink-0" />
               สร้าง Part ใหม่
@@ -396,7 +322,7 @@ export function AppLayout() {
             <div className="mt-2 flex flex-col gap-1 border-t border-[#E5E7EB] pt-2">
               <Link
                 to="/parts/new"
-                className="flex h-10 items-center justify-center gap-1 rounded-md bg-[#0066B3] px-3 text-sm font-medium text-white hover:bg-[#005494] sm:hidden"
+                className="flex h-10 items-center justify-center gap-1 rounded-md bg-[#0066B3] px-3 text-sm font-medium text-white transition-transform hover:bg-[#005494] active:scale-[0.97] sm:hidden"
               >
                 <Plus size={16} className="shrink-0" />
                 สร้าง Part ใหม่

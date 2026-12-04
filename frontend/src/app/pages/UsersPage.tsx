@@ -20,6 +20,7 @@ import { Card, CardContent } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Confirm } from '../components/Confirm';
 import { PageLoader } from '../components/PageLoader';
+import { AppSelect } from '../components/ui/app-select';
 import { Spinner } from '../components/Spinner';
 import { toast } from '../components/Toast';
 
@@ -204,8 +205,6 @@ export function UsersPage() {
   };
 
   const inputClass = 'mt-1';
-  const selectClass =
-    'pm-input mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-[#111111]';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -354,15 +353,16 @@ export function UsersPage() {
               </label>
               <label className="block text-sm text-[#111111]">
                 สิทธิ์
-                <select
+                <AppSelect
                   value={form.role}
-                  onChange={(e) => set({ role: e.target.value as Role })}
+                  onChange={(v) => set({ role: v as Role })}
                   disabled={lockRole}
-                  className={`${selectClass} disabled:opacity-50`}
-                >
-                  <option value="editor">Editor — เพิ่ม/แก้/ลบข้อมูล</option>
-                  <option value="admin">Admin — ทุกอย่าง + จัดการผู้ใช้</option>
-                </select>
+                  ariaLabel="สิทธิ์"
+                  options={[
+                    { value: 'editor', label: 'Editor', tag: 'เพิ่ม/แก้/ลบข้อมูล' },
+                    { value: 'admin', label: 'Admin', tag: 'ทุกอย่าง + จัดการผู้ใช้' },
+                  ]}
+                />
                 {isSelf && !isCreating && (
                   <span className="mt-1 block text-xs text-[#6B7280]">เปลี่ยนสิทธิ์บัญชีตัวเองไม่ได้</span>
                 )}

@@ -12,6 +12,7 @@ import { Spinner } from '../components/Spinner';
 import { register as apiRegister } from '../utils/apiClient';
 import logoUrl from '../../assets/part-master-logo.png';
 import panelUrl from '../../assets/login-side.jpg';
+import HalftoneReveal from '../components/HalftoneReveal';
 
 // ปลายทางหลัง login ต้องเป็น path ภายในเว็บเท่านั้น (กัน open redirect)
 function safeFrom(value: unknown): string {
@@ -74,6 +75,17 @@ function Centered({ children }: { children: ReactNode }) {
 // จอแบ่งครึ่ง — ซ้ายรูปโปสเตอร์เต็มแผง (จอใหญ่) ขวาฟอร์ม (มือถือเหลือแค่ฟอร์ม + โลโก้)
 // (รูปมีตัวหนังสือในตัวแล้ว เลยไม่วางข้อความทับ)
 function SplitShell({ children }: { children: ReactNode }) {
+  // ฝั่งซ้ายเป็น halftone ที่เลื่อนเมาส์แล้วเผยรูปจริง — รูปธรรมดาอยู่ข้างใต้เป็น fallback
+  // ให้เบราว์เซอร์ที่ไม่มี WebGL2, จอเล็กไม่เปิด WebGL เพื่อประหยัดแบต
+  const [wide, setWide] = useState(() => window.matchMedia?.('(min-width: 1024px)').matches ?? true);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setWide(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <motion.div
@@ -87,6 +99,20 @@ function SplitShell({ children }: { children: ReactNode }) {
           alt="มินีแบมิซูมิ มุ่งมั่นสร้างคุณค่า เพื่อการพัฒนาอย่างยั่งยืน"
           className="absolute inset-0 h-full w-full object-cover"
         />
+        {wide && (
+          <div className="absolute inset-0">
+            <HalftoneReveal
+              src={panelUrl}
+              mode="mono"
+              shape="dot"
+              cellSize={6}
+              angle={45}
+              inkColor="#0066B3"
+              paperColor="#ffffff"
+              revealRadius={160}
+            />
+          </div>
+        )}
       </motion.div>
       <motion.div
         initial={{ opacity: 0 }}
@@ -204,7 +230,7 @@ export function LoginPage() {
       const r = await apiRegister({
         username: username.trim(),
         password,
-        display_name: displayName.trim() || username.trim(),
+        display_name: username.trim(),
         ...(employeeId.trim() ? { employee_id: employeeId.trim() } : {}),
       });
       setRegistered(r.user.username);
@@ -335,9 +361,6 @@ export function LoginPage() {
             <motion.form variants={stagger} onSubmit={onRegister} className="mt-4 flex flex-col gap-3">
               <Field label="ชื่อผู้ใช้" hint="a-z, 0-9, . _ - ยาว 3-40 ตัว">
                 <Input value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} autoComplete="username" autoFocus />
-              </Field>
-              <Field label="ชื่อที่แสดง">
-                <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="เช่น สมชาย ใจดี" autoComplete="nickname" />
               </Field>
               <Field label="รหัสพนักงาน (ไม่บังคับ)">
                 <Input value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} autoComplete="off" />

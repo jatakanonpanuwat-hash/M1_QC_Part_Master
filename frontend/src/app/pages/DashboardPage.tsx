@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { AlertTriangle, ChevronRight, Clock, Copy, Layers } from 'lucide-react';
 import { MotionConfig, motion } from 'motion/react';
 import { DURATION, EASE_OUT } from '../lib/motion';
@@ -9,6 +9,7 @@ import { Input } from '../components/ui/input';
 import { Card, CardHeader } from '../components/ui/card';
 import { CountUp } from '../components/CountUp';
 import { PageLoader } from '../components/PageLoader';
+import { FunnelChart } from '../components/ui/dashboardcn-funnel-chart';
 import { StatusDot } from '../components/StatusDot';
 import { daysLeftText } from '../components/PartsTable';
 
@@ -18,6 +19,7 @@ export function DashboardPage() {
   const [expiredQuery, setExpiredQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
 
   useEffect(() => {
     getParts()
@@ -35,13 +37,13 @@ export function DashboardPage() {
     };
   }, [parts]);
 
-  // จำนวนแยกตามกลุ่ม (เรียงตามเลขกลุ่ม)
+  // จำนวนแยกตามกลุ่ม — เรียงมากไปน้อย (ทรง funnel กางแท่งเทียบกับค่ามากสุด)
   const byGroup = useMemo(() => {
     const counts = new Map<string, number>();
     for (const p of parts) counts.set(p.group_no, (counts.get(p.group_no) || 0) + 1);
     return [...counts.entries()]
       .map(([group_no, count]) => ({ group_no, count }))
-      .sort((a, b) => parseInt(a.group_no.slice(1), 10) - parseInt(b.group_no.slice(1), 10));
+      .sort((a, b) => b.count - a.count);
   }, [parts]);
 
   // ตัวใกล้หมดอายุใน 30 วัน เรียงตามวันหมดอายุ + กรองด้วยช่องค้นหา
@@ -77,8 +79,6 @@ export function DashboardPage() {
     { label: 'ใกล้หมดอายุ (≤30 วัน)', value: stats.expiring, color: 'text-[#D97706]', bar: 'bg-[#D97706]' },
     { label: 'หมดอายุแล้ว', value: stats.expired, color: 'text-[#DC2626]', bar: 'bg-[#DC2626]' },
   ];
-  const maxGroup = Math.max(1, ...byGroup.map((g) => g.count));
-
   return (
     <MotionConfig reducedMotion="user">
       <div className="space-y-6">
@@ -205,27 +205,18 @@ export function DashboardPage() {
           {byGroup.length === 0 ? (
             <p className="px-4 py-10 text-center text-sm text-[#6B7280]">ยังไม่มีข้อมูล</p>
           ) : (
-            <ul className="max-h-[32rem] space-y-1 overflow-y-auto p-2">
-              {byGroup.map((g) => (
-                <li key={g.group_no}>
-                  <Link
-                    to={`/parts?group=${encodeURIComponent(g.group_no)}`}
-                    className="group flex items-center gap-3 rounded-md px-2 py-1.5 hover:bg-[#EFF6FF]"
-                  >
-                    <span className="w-10 shrink-0 font-mono text-xs group-hover:text-[#0066B3]">{g.group_no}</span>
-                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-[#F3F4F6]">
-                      <motion.span
-                        className="block h-full rounded-full bg-[#0066B3]"
-                        initial={{ width: 0 }}
-                        animate={{ width: `${(g.count / maxGroup) * 100}%` }}
-                        transition={{ duration: 0.8, ease: EASE_OUT, delay: 0.15 }}
-                      />
-                    </span>
-                    <span className="w-8 shrink-0 text-right font-mono text-xs text-[#6B7280]">{g.count}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <div className="max-h-[32rem] overflow-y-auto p-4">
+              <FunnelChart
+                steps={byGroup.map((g) => ({ name: g.group_no || '(ไม่ระบุกลุ่ม)', value: g.count }))}
+                color="#0066B3"
+                variant="bars"
+                showDropoff={false}
+                showOverall={false}
+                onStepClick={(_step, index) =>
+                  navigate(`/parts?group=${encodeURIComponent(byGroup[index]?.group_no || 'all')}`)
+                }
+              />
+            </div>
           )}
         </Card>
       </div>

@@ -12,6 +12,8 @@ import { StatusDot } from '../components/StatusDot';
 import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
 import { Card, CardHeader } from '../components/ui/card';
+import { AppSelect } from '../components/ui/app-select';
+import { AppSegment } from '../components/ui/app-segment';
 import { toast } from '../components/Toast';
 import { PrintListDoc } from '../components/print/PrintListDoc';
 import { PrintFormsDoc, type PrintFormsLayout } from '../components/print/PrintFormsDoc';
@@ -37,9 +39,6 @@ const clampPickerWidth = (w: number) =>
   Number.isFinite(w)
     ? Math.min(PICKER_MAX_WIDTH, Math.max(PICKER_MIN_WIDTH, Math.round(w)))
     : PICKER_DEFAULT_WIDTH;
-
-const selectClass =
-  'pm-input h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-[#111111]';
 
 const STATUS_TH: Record<Exclude<StatusFilter, 'all'>, string> = {
   Active: 'Active',
@@ -361,23 +360,12 @@ export function PrintPage() {
       )}
       {/* แถบแท็บ + ปุ่มพิมพ์ */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1 rounded-lg border border-[#E5E7EB] bg-white p-1">
-          {tabs.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setTab(t.key)}
-              className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium ${
-                tab === t.key
-                  ? 'bg-[#0066B3] text-white'
-                  : 'text-[#6B7280] hover:bg-[#F9FAFB]'
-              }`}
-            >
-              {t.icon}
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <AppSegment
+          value={tab}
+          onChange={(v) => setTab(v as Tab)}
+          ariaLabel="แท็บพิมพ์"
+          options={tabs.map((t) => ({ value: t.key, label: t.label, icon: t.icon }))}
+        />
         {tab === 'list' ? (
           <Button onClick={printList} disabled={listParts.length === 0}>
             <Printer size={16} />
@@ -411,36 +399,35 @@ export function PrintPage() {
         <>
           <Card className="no-print">
             <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-              <select
+              <AppSelect
                 value={listGroup}
-                onChange={(e) => setListGroup(e.target.value)}
-                className={selectClass}
-              >
-                <option value="all">กลุ่ม: ทั้งหมด</option>
-                {groups.map((g) => (
-                  <option key={g.group_no} value={g.group_no}>
-                    {g.group_no} ({g.count})
-                  </option>
-                ))}
-              </select>
-              <select
+                onChange={setListGroup}
+                ariaLabel="กลุ่ม"
+                options={[
+                  { value: 'all', label: 'กลุ่ม: ทั้งหมด' },
+                  ...groups.map((g) => ({ value: g.group_no, label: g.group_no, tag: String(g.count) })),
+                ]}
+              />
+              <AppSelect
                 value={listStatus}
-                onChange={(e) => setListStatus(e.target.value as StatusFilter)}
-                className={selectClass}
-              >
-                <option value="all">สถานะ: ทั้งหมด</option>
-                <option value="Active">Active</option>
-                <option value="Expiring">ใกล้หมดอายุ</option>
-                <option value="Expired">หมดอายุแล้ว</option>
-              </select>
-              <select
+                onChange={(v) => setListStatus(v as StatusFilter)}
+                ariaLabel="สถานะ"
+                options={[
+                  { value: 'all', label: 'สถานะ: ทั้งหมด' },
+                  { value: 'Active', label: 'Active' },
+                  { value: 'Expiring', label: 'ใกล้หมดอายุ' },
+                  { value: 'Expired', label: 'หมดอายุแล้ว' },
+                ]}
+              />
+              <AppSelect
                 value={listSort}
-                onChange={(e) => setListSort(e.target.value as SortKey)}
-                className={selectClass}
-              >
-                <option value="part">เรียงตาม: Part No</option>
-                <option value="expire">เรียงตาม: Expire</option>
-              </select>
+                onChange={(v) => setListSort(v as SortKey)}
+                ariaLabel="เรียงตาม"
+                options={[
+                  { value: 'part', label: 'เรียงตาม: Part No' },
+                  { value: 'expire', label: 'เรียงตาม: Expire' },
+                ]}
+              />
               <span className="ml-auto text-sm text-[#6B7280]">
                 {listParts.length} รายการ · {Math.ceil(listParts.length / 60)} หน้า (60 รายการ/หน้า)
               </span>
@@ -515,58 +502,35 @@ export function PrintPage() {
                   className="pl-8"
                 />
               </div>
-              <select
+              <AppSelect
                 value={formGroup}
-                onChange={(e) => setFormGroup(e.target.value)}
-                className={selectClass}
-              >
-                <option value="all">กลุ่ม: ทั้งหมด</option>
-                {groups.map((g) => (
-                  <option key={g.group_no} value={g.group_no}>
-                    {g.group_no} ({g.count})
-                  </option>
-                ))}
-              </select>
-              <select
+                onChange={setFormGroup}
+                ariaLabel="กลุ่ม"
+                options={[
+                  { value: 'all', label: 'กลุ่ม: ทั้งหมด' },
+                  ...groups.map((g) => ({ value: g.group_no, label: g.group_no, tag: String(g.count) })),
+                ]}
+              />
+              <AppSelect
                 value={formStatus}
-                onChange={(e) => setFormStatus(e.target.value as StatusFilter)}
-                className={selectClass}
-              >
-                <option value="all">สถานะ: ทั้งหมด</option>
-                <option value="Active">Active</option>
-                <option value="Expiring">ใกล้หมดอายุ</option>
-                <option value="Expired">หมดอายุแล้ว</option>
-              </select>
-              <div
-                role="group"
-                aria-label="รูปแบบการพิมพ์"
-                className="flex overflow-hidden rounded-md border border-slate-300 text-sm"
-              >
-                <button
-                  type="button"
-                  onClick={() => setFormsLayout('single')}
-                  aria-pressed={formsLayout === 'single'}
-                  className={`px-3 py-1.5 ${
-                    formsLayout === 'single'
-                      ? 'bg-[#0066B3] font-medium text-white'
-                      : 'bg-white text-[#374151] hover:bg-[#F9FAFB]'
-                  }`}
-                >
-                  1 ใบ/หน้าเต็มแผ่น
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFormsLayout('8up')}
-                  aria-pressed={formsLayout === '8up'}
-                  className={`border-l border-slate-300 px-3 py-1.5 ${
-                    formsLayout === '8up'
-                      ? 'bg-[#0066B3] font-medium text-white'
-                      : 'bg-white text-[#374151] hover:bg-[#F9FAFB]'
-                  }`}
-                >
-                  8 ใบ/หน้า
-                </button>
-              </div>
+                onChange={(v) => setFormStatus(v as StatusFilter)}
+                ariaLabel="สถานะ"
+                options={[
+                  { value: 'all', label: 'สถานะ: ทั้งหมด' },
+                  { value: 'Active', label: 'Active' },
+                  { value: 'Expiring', label: 'ใกล้หมดอายุ' },
+                  { value: 'Expired', label: 'หมดอายุแล้ว' },
+                ]}
+              />
+              <AppSegment
+                value={formsLayout}
+                onChange={(v) => setFormsLayout(v as PrintFormsLayout)}
+                ariaLabel="รูปแบบการพิมพ์"
+                options={[
+                  { value: 'single', label: '1 ใบ/หน้าเต็มแผ่น' },
+                  { value: '8up', label: '8 ใบ/หน้า' },
+                ]}
+              />
             </div>
             {formCandidates.length === 0 ? (
               <p className="py-8 text-center text-sm text-[#6B7280]">ไม่พบรายการตามเงื่อนไข</p>

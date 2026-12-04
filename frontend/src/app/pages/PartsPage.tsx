@@ -11,6 +11,7 @@ import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
 import { PARTS_COLUMNS, PartsTable } from '../components/PartsTable';
 import { PageLoader } from '../components/PageLoader';
+import { AppSelect } from '../components/ui/app-select';
 import { Confirm } from '../components/Confirm';
 import { useAdminSecret } from '../components/AdminSecret';
 import { toast } from '../components/Toast';
@@ -144,9 +145,6 @@ export function PartsPage() {
       );
   };
 
-  const selectClass =
-    'pm-input h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-[#111111]';
-
   if (loading) return <PageLoader columns={PARTS_COLUMNS} filters={5} table="parts" />;
   if (error) {
     return (
@@ -196,29 +194,46 @@ export function PartsPage() {
             className="pl-8"
           />
         </div>
-        <select value={group} onChange={(e) => setGroup(e.target.value)} className={selectClass}>
-          <option value="all">กลุ่ม: ทั้งหมด</option>
-          {groups.map((g) => (
-            <option key={g.group_no} value={g.group_no}>
-              {g.group_no} ({g.count})
-            </option>
-          ))}
-        </select>
-        <select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} className={selectClass}>
-          <option value="all">สถานะ: ทั้งหมด</option>
-          <option value="Active">Active</option>
-          <option value="Expiring">ใกล้หมดอายุ</option>
-          <option value="Expired">หมดอายุแล้ว</option>
-        </select>
-        <select value={process} onChange={(e) => setProcess(e.target.value as ProcessFilter)} className={selectClass}>
-          <option value="all">Process: ทั้งหมด</option>
-          <option value="Sorting 100%">Sorting 100%</option>
-          <option value="Inspection">Inspection</option>
-        </select>
-        <select value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} className={`${selectClass} sm:ml-auto`}>
-          <option value="expire">เรียงตาม: Expire</option>
-          <option value="part">เรียงตาม: Part No</option>
-        </select>
+        <AppSelect
+          value={group}
+          onChange={setGroup}
+          ariaLabel="กลุ่ม"
+          options={[
+            { value: 'all', label: 'กลุ่ม: ทั้งหมด' },
+            ...groups.map((g) => ({ value: g.group_no, label: g.group_no, tag: String(g.count) })),
+          ]}
+        />
+        <AppSelect
+          value={status}
+          onChange={(v) => setStatus(v as StatusFilter)}
+          ariaLabel="สถานะ"
+          options={[
+            { value: 'all', label: 'สถานะ: ทั้งหมด' },
+            { value: 'Active', label: 'Active' },
+            { value: 'Expiring', label: 'ใกล้หมดอายุ' },
+            { value: 'Expired', label: 'หมดอายุแล้ว' },
+          ]}
+        />
+        <AppSelect
+          value={process}
+          onChange={(v) => setProcess(v as ProcessFilter)}
+          ariaLabel="Process"
+          options={[
+            { value: 'all', label: 'Process: ทั้งหมด' },
+            { value: 'Sorting 100%', label: 'Sorting 100%' },
+            { value: 'Inspection', label: 'Inspection' },
+          ]}
+        />
+        <AppSelect
+          value={sortKey}
+          onChange={(v) => setSortKey(v as SortKey)}
+          ariaLabel="เรียงตาม"
+          className="sm:ml-auto"
+          options={[
+            { value: 'expire', label: 'เรียงตาม: Expire' },
+            { value: 'part', label: 'เรียงตาม: Part No' },
+          ]}
+        />
       </div>
 
       <PartsTable
@@ -240,21 +255,15 @@ export function PartsPage() {
               แสดง {pageStart + 1}–{Math.min(pageStart + pageSize, filtered.length)} จาก{' '}
               {filtered.length} รายการ
             </span>
-            <select
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
+            <AppSelect
+              value={String(pageSize)}
+              onChange={(v) => {
+                setPageSize(Number(v));
                 setPage(1);
               }}
-              className={selectClass}
-              aria-label="จำนวนต่อหน้า"
-            >
-              {[50, 100, 200].map((n) => (
-                <option key={n} value={n}>
-                  {n} / หน้า
-                </option>
-              ))}
-            </select>
+              ariaLabel="จำนวนต่อหน้า"
+              options={[50, 100, 200].map((n) => ({ value: String(n), label: `${n} / หน้า` }))}
+            />
           </div>
           {totalPages > 1 && (
             <div className="flex items-center gap-1">

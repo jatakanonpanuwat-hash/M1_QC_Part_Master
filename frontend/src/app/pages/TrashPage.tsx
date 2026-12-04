@@ -12,6 +12,7 @@ import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Confirm } from '../components/Confirm';
 import { PageLoader } from '../components/PageLoader';
+import { AppSelect } from '../components/ui/app-select';
 import { toast } from '../components/Toast';
 
 function TrashDaysLeft({ deletedAt }: { deletedAt: string }) {
@@ -360,21 +361,15 @@ export function TrashPage() {
               แสดง {pageStart + 1}–{Math.min(pageStart + pageSize, filtered.length)} จาก{' '}
               {filtered.length} รายการ
             </span>
-            <select
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
+            <AppSelect
+              value={String(pageSize)}
+              onChange={(v) => {
+                setPageSize(Number(v));
                 setPage(1);
               }}
-              className="pm-input h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-[#111111]"
-              aria-label="จำนวนต่อหน้า"
-            >
-              {[50, 100, 200].map((n) => (
-                <option key={n} value={n}>
-                  {n} / หน้า
-                </option>
-              ))}
-            </select>
+              ariaLabel="จำนวนต่อหน้า"
+              options={[50, 100, 200].map((n) => ({ value: String(n), label: `${n} / หน้า` }))}
+            />
           </div>
           {totalPages > 1 && (
             <div className="flex items-center gap-1">

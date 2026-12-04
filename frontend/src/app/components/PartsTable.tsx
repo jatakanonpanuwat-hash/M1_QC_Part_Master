@@ -140,7 +140,7 @@ export function PartsTable({
         </tbody>
       </table>
       </div>
-      <DragTrashOverlay drag={dragCtl.drag} trashRef={dragCtl.trashRef} />
+      <DragTrashOverlay drag={dragCtl.drag} dropping={dragCtl.dropping} trashRef={dragCtl.trashRef} />
     </MotionConfig>
   );
 }

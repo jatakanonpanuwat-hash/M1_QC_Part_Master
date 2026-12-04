@@ -2,6 +2,18 @@
   --font-sans: 'Noto Sans Thai', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
+  /* โทเคนสไตล์ shadcn — map เข้าพาเลตต์ Part Master (ให้คอมโพเนนต์ทรง shadcn ใช้สีเดียวกับเว็บ) */
+  --color-background: #ffffff;
+  --color-foreground: #111111;
+  --color-muted: #f3f4f6;
+  --color-muted-foreground: #6b7280;
+  --color-border: #e5e7eb;
+  --chart-1: #0066b3;
+  --chart-2: #d97706;
+  --chart-3: #dc2626;
+  --chart-4: #6b7280;
+  --chart-5: #9ca3af;
+
   /* Part Master — ธีมขาว-น้ำเงิน มินิมอล (ตามสเปกข้อ 8) */
   --color-pm-bg: #ffffff;
   --color-pm-text: #111111;
