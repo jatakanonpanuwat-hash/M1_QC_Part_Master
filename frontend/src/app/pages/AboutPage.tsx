@@ -1,16 +1,16 @@
-import { FolderOpen } from 'lucide-react';
+import { Users } from 'lucide-react';
 import logoUrl from '../../assets/minebeamitsumi-logo.png';
 import team1Url from '../../assets/team-p8.jpg';
 import team2Url from '../../assets/team-p3.jpg';
 import team3Url from '../../assets/team-p11.jpg';
 import { Card, CardContent, CardHeader } from '../components/ui/card';
-import Folder from '../components/Folder';
+import FlipCard from '../components/FlipCard';
 
 // รูปทีมในแฟ้ม (แฟ้มจุได้สูงสุด 6 ชิ้น)
 const TEAM = [
-  { image: team1Url, title: 'สมาชิกในทีมคนที่ 1' },
-  { image: team2Url, title: 'สมาชิกในทีมคนที่ 2' },
-  { image: team3Url, title: 'สมาชิกในทีมคนที่ 3' },
+  { image: team2Url, title: 'สมาชิกในทีมคนที่ 1' },
+  { image: team3Url, title: 'สมาชิกในทีมคนที่ 2' },
+  { image: team1Url, title: 'สมาชิกในทีมคนที่ 3' },
 ];
 
 export function AboutPage() {
@@ -33,15 +33,36 @@ export function AboutPage() {
 
       {/* ทีมงาน */}
       <Card>
-        <CardHeader title="ทีมพัฒนา" icon={<FolderOpen size={16} />} />
-        <CardContent className="flex flex-col items-center gap-1 py-2">
-          <p className="text-xs text-[#6B7280]">กดเพื่อเปิดแฟ้ม แล้วกดรูปเพื่อขยายดู</p>
-          <Folder
-            label="ทีมพัฒนา"
-            color="#0066B3"
-            theme="light"
-            items={TEAM.map((t) => ({ image: t.image, title: t.title, alt: t.title }))}
-          />
+        <CardHeader title="ทีมพัฒนา" icon={<Users size={16} />} />
+        <CardContent className="flex flex-col items-center gap-3 py-4">
+          <p className="text-xs text-[#6B7280]">กดที่การ์ดเพื่อพลิกดูรูป</p>
+          <div className="flex flex-wrap justify-center gap-5">
+            {TEAM.map((t) => (
+              <FlipCard
+                key={t.title}
+                front={
+                  <div className="flex h-full flex-col items-center justify-center gap-1 p-6 text-center">
+                    <p className="text-base font-semibold">{t.title}</p>
+                    <p className="text-xs opacity-70">ทีมพัฒนา · Part Master</p>
+                  </div>
+                }
+                back={
+                  <img
+                    src={t.image}
+                    alt={t.title}
+                    draggable={false}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                }
+                width={240}
+                height={320}
+                radius={16}
+                background="#0066B3"
+                color="#ffffff"
+                ariaLabel={t.title}
+              />
+            ))}
+          </div>
         </CardContent>
       </Card>
 
