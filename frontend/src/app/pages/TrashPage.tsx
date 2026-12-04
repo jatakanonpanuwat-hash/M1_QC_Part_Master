@@ -13,6 +13,7 @@ import { Input } from '../components/ui/input';
 import { Confirm } from '../components/Confirm';
 import { PageLoader } from '../components/PageLoader';
 import { AppSelect } from '../components/ui/app-select';
+import { AnimatedCheckbox } from '../components/ui/animated-checkbox';
 import { toast } from '../components/Toast';
 
 function TrashDaysLeft({ deletedAt }: { deletedAt: string }) {
@@ -274,15 +275,11 @@ export function TrashPage() {
             <thead>
               <tr className="sticky top-0 z-10 border-b border-[#E5E7EB] bg-white text-xs text-[#6B7280]">
                 <th className="w-10 px-4 py-2.5">
-                  <input
-                    type="checkbox"
+                  <AnimatedCheckbox
                     checked={allChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = !allChecked && someChecked;
-                    }}
-                    onChange={(e) => toggleAll(e.target.checked)}
-                    className="h-4 w-4 align-middle accent-[#0066B3]"
-                    aria-label="เลือกทุกรายการที่เห็น"
+                    indeterminate={!allChecked && someChecked}
+                    onChange={toggleAll}
+                    label="เลือกทุกรายการที่เห็น"
                   />
                 </th>
                 <th className="whitespace-nowrap px-4 py-2.5 font-medium">Part No</th>
@@ -302,15 +299,13 @@ export function TrashPage() {
                   className="border-b border-[#E5E7EB] last:border-0 hover:bg-[#F9FAFB]"
                 >
                   <td className="px-4 py-2.5">
-                    <input
-                      type="checkbox"
+                    <AnimatedCheckbox
                       checked={selected.has(p.part_no)}
                       onClick={(e) => {
                         shiftDown.current = e.shiftKey;
                       }}
                       onChange={() => toggleOne(p.part_no, i, shiftDown.current)}
-                      className="h-4 w-4 align-middle accent-[#0066B3]"
-                      aria-label={`เลือก ${p.part_no}`}
+                      label={`เลือก ${p.part_no}`}
                     />
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[13px]">{p.part_no}</td>

@@ -21,6 +21,7 @@ import { Input } from '../components/ui/input';
 import { Confirm } from '../components/Confirm';
 import { PageLoader } from '../components/PageLoader';
 import { AppSelect } from '../components/ui/app-select';
+import { AnimatedCheckbox } from '../components/ui/animated-checkbox';
 import { Spinner } from '../components/Spinner';
 import { toast } from '../components/Toast';
 
@@ -395,12 +396,10 @@ export function UsersPage() {
               )}
               {!isCreating && (
                 <label className="flex items-center gap-2 text-sm text-[#111111]">
-                  <input
-                    type="checkbox"
+                  <AnimatedCheckbox
                     checked={form.disabled}
-                    onChange={(e) => set({ disabled: e.target.checked })}
+                    onChange={(v) => set({ disabled: v })}
                     disabled={lockRole}
-                    className="h-4 w-4 shrink-0 accent-[#0066B3] disabled:opacity-50"
                   />
                   ปิดใช้งานบัญชีนี้
                 </label>

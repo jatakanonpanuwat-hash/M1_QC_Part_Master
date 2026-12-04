@@ -5,6 +5,7 @@ import { rowMotion } from '../lib/motion';
 import type { PartMaster, PartStatus } from '../types/part';
 import { StatusDot } from './StatusDot';
 import { DragTrashOverlay, useDragToTrash } from './DragToTrash';
+import { AnimatedCheckbox } from './ui/animated-checkbox';
 import { formatDateThai } from '../lib/dates';
 
 
@@ -75,15 +76,11 @@ export function PartsTable({
           <tr className="sticky top-0 z-10 bg-white text-left text-xs text-[#6B7280] shadow-[inset_0_-2px_0_#0066B3]">
             {selected && onToggleAll && (
               <th className="w-10 px-3 py-2">
-                <input
-                  type="checkbox"
+                <AnimatedCheckbox
                   checked={allChecked}
-                  ref={(el) => {
-                    if (el) el.indeterminate = !allChecked && someChecked;
-                  }}
-                  onChange={(e) => onToggleAll(e.target.checked)}
-                  className="h-4 w-4 align-middle accent-[#0066B3]"
-                  aria-label="เลือกทุกรายการที่เห็น"
+                  indeterminate={!allChecked && someChecked}
+                  onChange={onToggleAll}
+                  label="เลือกทุกรายการที่เห็น"
                 />
               </th>
             )}
@@ -108,15 +105,13 @@ export function PartsTable({
             >
               {selected && onToggle && (
                 <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                  <input
-                    type="checkbox"
+                  <AnimatedCheckbox
                     checked={selected.has(p.part_no)}
                     onClick={(e) => {
                       shiftDown.current = e.shiftKey;
                     }}
                     onChange={() => onToggle(p.part_no, i, shiftDown.current)}
-                    className="h-4 w-4 align-middle accent-[#0066B3]"
-                    aria-label={`เลือก ${p.part_no}`}
+                    label={`เลือก ${p.part_no}`}
                   />
                 </td>
               )}

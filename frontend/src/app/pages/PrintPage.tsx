@@ -13,6 +13,7 @@ import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
 import { Card, CardHeader } from '../components/ui/card';
 import { AppSelect } from '../components/ui/app-select';
+import { AnimatedCheckbox } from '../components/ui/animated-checkbox';
 import { AppSegment } from '../components/ui/app-segment';
 import { toast } from '../components/Toast';
 import { PrintListDoc } from '../components/print/PrintListDoc';
@@ -542,14 +543,12 @@ export function PrintPage() {
                 {pageCandidates.map((p, i) => (
                   <li key={p.part_no}>
                     <label className="flex cursor-pointer items-center gap-3 px-4 py-2 hover:bg-[#F9FAFB]">
-                      <input
-                        type="checkbox"
+                      <AnimatedCheckbox
                         checked={selected.has(p.part_no)}
                         onClick={(e) => {
                           shiftDown.current = e.shiftKey;
                         }}
                         onChange={() => toggle(p.part_no, i, shiftDown.current)}
-                        className="h-4 w-4 shrink-0 accent-[#0066B3]"
                       />
                       <span className="w-20 shrink-0 font-mono text-sm">{p.part_no}</span>
                       <span className="min-w-0 flex-1 truncate text-sm">{p.part_name}</span>

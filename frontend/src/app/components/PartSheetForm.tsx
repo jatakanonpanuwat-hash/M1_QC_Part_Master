@@ -5,6 +5,7 @@ import { formatDateThai } from '../lib/dates';
 import { filterMeasuringInput, type PartFormItem } from '../lib/validation';
 import { PartNameCombobox, type PartNameSource } from './PartNameCombobox';
 import { SuggestCombobox, type SuggestOption } from './SuggestCombobox';
+import { AnimatedCheckbox } from './ui/animated-checkbox';
 
 // ช่องพิมพ์บนกระดาษ — พื้นฟ้าอ่อนให้เห็นว่ากรอกได้ โฟกัสแล้วเข้มขึ้น
 const bareInput =
@@ -278,12 +279,7 @@ export function PartSheetForm({
             </span>
           )}
           <label className="ml-1 flex items-center gap-1 text-xs text-[#6B7280]">
-            <input
-              type="checkbox"
-              checked={manualExpire}
-              onChange={(e) => onManualExpireChange(e.target.checked)}
-              className="h-4 w-4 shrink-0 accent-[#0066B3]"
-            />
+            <AnimatedCheckbox checked={manualExpire} onChange={onManualExpireChange} />
             ตั้งเอง
           </label>
         </span>
