@@ -178,7 +178,7 @@ export function AppLayout() {
     <div className="min-h-screen bg-[#F9FAFB] text-[#111111]">
       {/* แถบบน — [โลโก้ | เมนู] ........ [สร้าง Part ใหม่] [โปรไฟล์] */}
       <header className="no-print sticky top-0 z-30 border-b border-[#E5E7EB] bg-white/95 backdrop-blur">
-        <div className="flex h-16 items-center gap-4 px-4 sm:px-6">
+        <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
           {/* ซ้าย: โลโก้ */}
           <Link to="/" className="flex shrink-0 items-center">
             <img src={logoUrl} alt="Part Master" className="h-7 w-auto sm:h-8" />
@@ -190,9 +190,10 @@ export function AppLayout() {
           <MotionConfig reducedMotion="user">
             <nav className="hidden items-center gap-1 lg:flex" aria-label="เมนูหลัก">
               <GooeyNav
+                size="sm"
                 items={visibleMenus.map((m) => ({
                   label: m.label,
-                  icon: <m.icon size={16} />,
+                  icon: <m.icon size={14} />,
                 }))}
                 initialActiveIndex={Math.max(0, gooIndex)}
                 activeIndex={gooMatched ? gooIndex : 0}
@@ -226,10 +227,11 @@ export function AppLayout() {
           <div className="ml-auto flex items-center gap-2">
             <Link
               to="/parts/new"
+              title="สร้าง Part ใหม่"
               className="hidden h-9 items-center gap-1 whitespace-nowrap rounded-md bg-[#0066B3] px-3 text-sm font-medium text-white shadow-sm transition-transform hover:bg-[#005494] active:scale-[0.97] sm:inline-flex"
             >
               <Plus size={16} className="shrink-0" />
-              สร้าง Part ใหม่
+              <span className="hidden xl:inline">สร้าง Part ใหม่</span>
             </Link>
 
             {user && <NotificationBell />}

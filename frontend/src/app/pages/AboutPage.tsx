@@ -8,9 +8,9 @@ import FlipCard from '../components/FlipCard';
 
 // รูปทีมในแฟ้ม (แฟ้มจุได้สูงสุด 6 ชิ้น)
 const TEAM = [
-  { image: team2Url, title: 'สมาชิกในทีมคนที่ 1' },
-  { image: team3Url, title: 'สมาชิกในทีมคนที่ 2' },
-  { image: team1Url, title: 'สมาชิกในทีมคนที่ 3' },
+  { image: team2Url, title: 'MR. KORN TAWONPHON', sub: 'LE355 · PRODUCTION ENGINEER' },
+  { image: team3Url, title: 'MISS KETAPAT TUSNGAM', sub: 'LE500 · PRODUCTION ENGINEER' },
+  { image: team1Url, title: 'MR. PANUWAT JATAKANON', sub: '931K8 · PRODUCTION ENGINEER' },
 ];
 
 export function AboutPage() {
@@ -43,7 +43,7 @@ export function AboutPage() {
                 front={
                   <div className="flex h-full flex-col items-center justify-center gap-1 p-6 text-center">
                     <p className="text-base font-semibold">{t.title}</p>
-                    <p className="text-xs opacity-70">ทีมพัฒนา · Part Master</p>
+                    <p className="text-xs opacity-70">{t.sub}</p>
                   </div>
                 }
                 back={
