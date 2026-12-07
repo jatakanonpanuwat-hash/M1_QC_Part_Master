@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, Printer, Save } from 'lucide-react';
 import { motion } from 'motion/react';
 import { DURATION, EASE_OUT } from '../lib/motion';
 import {
@@ -54,7 +54,7 @@ export function PartFormPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(isEdit || !!copyFrom);
   const [saving, setSaving] = useState(false);
-  const [confirmSave, setConfirmSave] = useState<null | { andNew: boolean }>(null);
+  const [confirmSave, setConfirmSave] = useState<null | { andNew: boolean; andPrint?: boolean }>(null);
   const [secret, adminRequired, setSecret] = useAdminSecret();
 
   // วันหมดอายุคำนวณจาก Start + 180 วัน อัตโนมัติ (read-only)
@@ -162,7 +162,8 @@ export function PartFormPage() {
   });
 
   // กดบันทึก → ตรวจฟอร์มก่อน ถ้าผ่านค่อยเด้งป๊อปอัพยืนยัน
-  const requestSave = (andNew: boolean) => {
+  // andPrint = บันทึกแล้วเปิดหน้าพิมพ์ฟอร์มของ Part นี้ (1 ใบ/หน้า) พร้อมสั่งพิมพ์เอง
+  const requestSave = (andNew: boolean, andPrint = false) => {
     const err = validatePartForm({
       part_no: partNoValue,
       group_no: groupNo,
@@ -179,23 +180,29 @@ export function PartFormPage() {
       setFormError(err);
       return;
     }
-    setConfirmSave({ andNew });
+    setConfirmSave({ andNew, andPrint });
   };
 
   // กดยืนยันในป๊อปอัพ → บันทึกจริง (ป๊อปอัพค้างไว้พร้อมสถานะ busy ระหว่างบันทึก)
   const doSave = async () => {
     const andNew = confirmSave?.andNew ?? false;
+    const andPrint = confirmSave?.andPrint ?? false;
+    // หน้าพิมพ์ลิงก์ตรง + autoprint (บันทึกประวัติการพิมพ์ให้เอง)
+    const printUrl = (code: string) =>
+      `/print?tab=forms&layout=single&select=${encodeURIComponent(code)}&autoprint=1`;
     setSaving(true);
     setFormError(null);
     try {
       if (isEdit && partNo) {
         await updatePart(partNo, collect(), secret);
         toast(`บันทึก ${partNoValue} แล้ว`);
-        navigate(`/parts/${encodeURIComponent(partNoValue)}`);
+        navigate(andPrint ? printUrl(partNoValue) : `/parts/${encodeURIComponent(partNoValue)}`);
       } else {
         const created = await createPart(collect(), secret);
         toast(`บันทึก ${created.part_no} แล้ว`);
-        if (andNew) {
+        if (andPrint) {
+          navigate(printUrl(created.part_no));
+        } else if (andNew) {
           // บันทึกและสร้างตัวถัดไป — ล้างฟอร์มแล้วรันเลขใหม่ของกลุ่มเดิม
           setPartNoValue(await getNextPartNumber(groupNo.trim().toUpperCase()));
           setPartName('');
@@ -344,6 +351,9 @@ export function PartFormPage() {
               </>
             )}
           </Button>
+          <Button variant="secondary" onClick={() => requestSave(false, true)} disabled={saving} className="flex-1">
+            <Printer size={14} /> บันทึกและพิมพ์
+          </Button>
           {!isEdit && (
             <Button variant="secondary" onClick={() => requestSave(true)} disabled={saving} className="flex-1">
               บันทึกและสร้างตัวถัดไป
@@ -364,12 +374,14 @@ export function PartFormPage() {
           }
           message={
             isEdit
-              ? `ข้อมูล ${partName.trim()} (${items.length} จุดวัด) จะถูกอัปเดตทันที`
+              ? `ข้อมูล ${partName.trim()} (${items.length} จุดวัด) จะถูกอัปเดตทันที${
+                  confirmSave.andPrint ? ' แล้วสั่งพิมพ์' : ''
+                }`
               : `จะสร้าง Part ใหม่ในกลุ่ม ${groupNo.trim().toUpperCase()} (${items.length} จุดวัด)${
                   copyFrom ? ` โดยสำเนาจาก ${copyFrom}` : ''
-                }${confirmSave.andNew ? ' แล้วเปิดฟอร์มตัวถัดไป' : ''}`
+                }${confirmSave.andNew ? ' แล้วเปิดฟอร์มตัวถัดไป' : ''}${confirmSave.andPrint ? ' แล้วสั่งพิมพ์' : ''}`
           }
-          confirmLabel={isEdit ? 'บันทึก' : 'สร้าง'}
+          confirmLabel={confirmSave.andPrint ? (isEdit ? 'บันทึกและพิมพ์' : 'สร้างและพิมพ์') : isEdit ? 'บันทึก' : 'สร้าง'}
           tone="default"
           busy={saving}
           onConfirm={doSave}
