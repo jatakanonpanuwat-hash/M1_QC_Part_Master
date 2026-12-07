@@ -56,7 +56,33 @@
   vertical-align: middle;
 }
 
+/* ช่องกรอกบนฟอร์มกระดาษ — focus แล้วมีเส้นน้ำเงินค่อยๆ ขึ้นใต้ช่อง + พื้นเปลี่ยนสีแบบนุ่ม */
+.pm-sheet-form :is(input:not([type='checkbox']), textarea) {
+  box-shadow: inset 0 0 0 #0066b3;
+  transition:
+    background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pm-sheet-form :is(input:not([type='checkbox']), textarea):focus {
+  box-shadow: inset 0 -2px 0 #0066b3;
+}
+
 /* ช่องกรอกของแอป — focus ขอบน้ำเงิน */
+.pm-input {
+  transition:
+    border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-sheet-form :is(input, textarea),
+  .pm-input {
+    transition: none;
+  }
+}
+
 .pm-input:focus {
   outline: none;
   border-color: #0066b3;

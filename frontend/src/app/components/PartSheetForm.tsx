@@ -1,11 +1,13 @@
 import { Fragment } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { buildSheetRows } from '../lib/sheet';
 import { formatDateThai } from '../lib/dates';
 import { filterMeasuringInput, type PartFormItem } from '../lib/validation';
 import { PartNameCombobox, type PartNameSource } from './PartNameCombobox';
 import { SuggestCombobox, type SuggestOption } from './SuggestCombobox';
 import { AnimatedCheckbox } from './ui/animated-checkbox';
+import { AnimatedValue, FLASH_FROM, FLASH_TO, FLASH_TRANSITION } from './AnimatedValue';
 
 // ช่องพิมพ์บนกระดาษ — พื้นฟ้าอ่อนให้เห็นว่ากรอกได้ โฟกัสแล้วเข้มขึ้น
 const bareInput =
@@ -17,6 +19,7 @@ const bareInput =
 export function PartSheetForm({
   partNo,
   partNoReadOnly,
+  partNoAutoKey = 0,
   onPartNoChange,
   partName,
   onPartNameChange,
@@ -49,6 +52,8 @@ export function PartSheetForm({
 }: {
   partNo: string;
   partNoReadOnly: boolean;
+  /** เพิ่มขึ้นทุกครั้งที่ระบบรันเลข Part ให้เอง → ช่องเลข Part กะพริบฟ้า (0 = ไม่กะพริบ) */
+  partNoAutoKey?: number;
   onPartNoChange: (v: string) => void;
   partName: string;
   onPartNameChange: (v: string) => void;
@@ -83,7 +88,7 @@ export function PartSheetForm({
   let itemIdx = -1; // แถว item ที่ n = items[n] (buildSheetRows ใส่ตามลำดับ)
 
   return (
-    <div className="pm-sheet px-8 py-6">
+    <div className="pm-sheet pm-sheet-form px-8 py-6">
       {/* หัวฟอร์ม */}
       <div className="flex items-center justify-between gap-4 text-lg">
         <span className="shrink-0 font-bold">PART MASTER</span>
@@ -227,13 +232,22 @@ export function PartSheetForm({
                     {partNoReadOnly ? (
                       partNo.trim().toUpperCase() || ' '
                     ) : (
-                      <input
-                        value={partNo}
-                        onChange={(e) => onPartNoChange(e.target.value)}
-                        placeholder="G1-1"
-                        aria-label="Part No (รันอัตโนมัติตามกลุ่ม)"
-                        className="w-full bg-transparent text-center placeholder:text-[#9CA3AF] focus:bg-[#EFF6FF]/60 focus:outline-none"
-                      />
+                      // key เปลี่ยนเมื่อระบบรันเลขให้ → เล่นไฮไลต์ใหม่ (ตอนผู้ใช้พิมพ์เอง key ไม่เปลี่ยน)
+                      <motion.div
+                        key={partNoAutoKey}
+                        className="rounded"
+                        initial={partNoAutoKey === 0 ? false : { backgroundColor: FLASH_FROM }}
+                        animate={{ backgroundColor: FLASH_TO }}
+                        transition={FLASH_TRANSITION}
+                      >
+                        <input
+                          value={partNo}
+                          onChange={(e) => onPartNoChange(e.target.value)}
+                          placeholder="G1-1"
+                          aria-label="Part No (รันอัตโนมัติตามกลุ่ม)"
+                          className="w-full bg-transparent text-center placeholder:text-[#9CA3AF] focus:bg-[#EFF6FF]/60 focus:outline-none"
+                        />
+                      </motion.div>
                     )}
                   </td>
                   <td className="col-measuring" />
@@ -275,7 +289,7 @@ export function PartSheetForm({
             />
           ) : (
             <span className="border-b border-black px-2">
-              {expireDate ? formatDateThai(expireDate) : ' '}
+              <AnimatedValue value={expireDate}>{expireDate ? formatDateThai(expireDate) : ' '}</AnimatedValue>
             </span>
           )}
           <label className="ml-1 flex items-center gap-1 text-xs text-[#6B7280]">

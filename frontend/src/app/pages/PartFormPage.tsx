@@ -38,6 +38,12 @@ export function PartFormPage() {
   const navigate = useNavigate();
 
   const [partNoValue, setPartNoValue] = useState('');
+  // นับครั้งที่ระบบรันเลข Part ให้เอง (ใช้เล่นไฮไลต์ในฟอร์ม)
+  const [partNoAutoKey, setPartNoAutoKey] = useState(0);
+  const setAutoPartNo = (no: string) => {
+    setPartNoValue(no);
+    setPartNoAutoKey((k) => k + 1);
+  };
   const [groupNo, setGroupNo] = useState(searchParams.get('group') || 'G1');
   const [knownGroups, setKnownGroups] = useState<PartGroup[]>([]);
   const [knownParts, setKnownParts] = useState<PartMaster[]>([]);
@@ -120,7 +126,7 @@ export function PartFormPage() {
     const up = g.trim().toUpperCase();
     setGroupNo(g);
     if (!isEdit && /^G\d+$/.test(up)) {
-      getNextPartNumber(up).then(setPartNoValue).catch(() => undefined);
+      getNextPartNumber(up).then(setAutoPartNo).catch(() => undefined);
     }
   };
 
@@ -204,7 +210,7 @@ export function PartFormPage() {
           navigate(printUrl(created.part_no));
         } else if (andNew) {
           // บันทึกและสร้างตัวถัดไป — ล้างฟอร์มแล้วรันเลขใหม่ของกลุ่มเดิม
-          setPartNoValue(await getNextPartNumber(groupNo.trim().toUpperCase()));
+          setAutoPartNo(await getNextPartNumber(groupNo.trim().toUpperCase()));
           setPartName('');
           setMachine('Auto sorting');
           setProcess('Sorting 100%');
@@ -297,6 +303,7 @@ export function PartFormPage() {
           <PartSheetForm
             partNo={partNoValue}
             partNoReadOnly={isEdit}
+            partNoAutoKey={partNoAutoKey}
             onPartNoChange={setPartNoValue}
             partName={partName}
             onPartNameChange={setPartName}
